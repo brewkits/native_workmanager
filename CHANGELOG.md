@@ -21,6 +21,7 @@ Minor release: raises the minimum Flutter version (see Changed) and fixes an iOS
   `nsurlsessiond` unavailable (reboot, device not yet unlocked) the main thread blocked until
   FrontBoard killed the app. The session is now created lazily under a lock and warmed up on a
   background queue, so registration never blocks while relaunch event delivery is preserved.
+  Thanks to @apoorvkapil for the detailed report and crash stack trace.
 
 ## [1.10.2] - 2026-11-09
 
