@@ -46,7 +46,7 @@ No boilerplate. No native code to write. No `AndroidManifest.xml` changes. Each 
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.11.0
+  native_workmanager: ^1.11.1
 ```
 
 **2. Initialize once in `main()`:**
