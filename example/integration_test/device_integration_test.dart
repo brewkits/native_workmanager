@@ -4352,6 +4352,60 @@ void main() {
     );
   });
 
+  group('Issue #102 – background URLSession must not block the main thread', () {
+    testWidgets(
+      'issue_102: main isolate stays responsive and a download still completes',
+      (tester) async {
+        if (!Platform.isIOS) {
+          markTestSkipped('iOS-only: BackgroundSessionManager watchdog');
+          return;
+        }
+
+        // Event-loop heartbeat: if native code blocks the platform main thread
+        // (the pre-fix 0x8BADF00D path), method-channel round trips stall.
+        var maxGapMs = 0;
+        var last = DateTime.now();
+        final ticker = Timer.periodic(const Duration(milliseconds: 50), (_) {
+          final now = DateTime.now();
+          final gap = now.difference(last).inMilliseconds;
+          if (gap > maxGapMs) maxGapMs = gap;
+          last = now;
+        });
+
+        final id = _id('issue102');
+        final savePath = '${tmpDir.path}/issue102.bin';
+        final sw = Stopwatch()..start();
+        await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: const TaskTrigger.oneTime(),
+          worker: NativeWorker.httpDownload(
+            url: 'https://httpbin.org/range/1024',
+            savePath: savePath,
+          ),
+        );
+        final enqueueMs = sw.elapsedMilliseconds;
+        final event = await _waitEvent(
+          id,
+          timeout: const Duration(seconds: 60),
+        );
+        ticker.cancel();
+
+        expect(event?.success, isTrue, reason: 'lazy session must still download');
+        expect(File(savePath).existsSync(), isTrue);
+        expect(
+          enqueueMs,
+          lessThan(5000),
+          reason: 'issue_102: enqueue must not wait on session creation',
+        );
+        expect(
+          maxGapMs,
+          lessThan(5000),
+          reason: 'issue_102: main thread must never stall for seconds',
+        );
+      },
+    );
+  });
+
   // ════════════════════════════════════════════════════════════
   // GROUP 16 – Concurrent tasks
   // Validates that multiple tasks can run in parallel and that
