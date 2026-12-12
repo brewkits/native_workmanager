@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- `TaskProgressCard` now imports `package:material_ui/material_ui.dart` instead of the deprecated
+  `package:flutter/material.dart` (new dependency `material_ui: ^1.13.0`, which needs Flutter 3.47+,
+  already the minimum since 1.11.0). Clears the pub.dev static-analysis INFO (150 -> 160 points).
+
 ## [1.11.0] - 2026-12-12
 
 Minor release: raises the minimum Flutter version (see Changed) and fixes an iOS launch crash.
