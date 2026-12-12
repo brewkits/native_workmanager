@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Issue #102 — iOS watchdog crash (`0x8BADF00D`) on background launch before first unlock:**
+  `BackgroundSessionManager.init()` created the background `URLSession` synchronously, and
+  `NativeWorkmanagerPlugin.register(with:)` touches `shared` on the main thread. With
+  `nsurlsessiond` unavailable (reboot, device not yet unlocked) the main thread blocked until
+  FrontBoard killed the app. The session is now created lazily under a lock and warmed up on a
+  background queue, so registration never blocks while relaunch event delivery is preserved.
+
 ## [1.10.2] - 2026-11-09
 
 Android-only patch. Backwards compatible.

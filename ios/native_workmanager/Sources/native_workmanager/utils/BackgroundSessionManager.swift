@@ -11,13 +11,37 @@ public class BackgroundSessionManager: NSObject {
 
     private override init() {
         super.init()
-        self.session = createBackgroundSession()
-        restoreTaskIdMappings()
+        // Issue #102: do NOT create the background URLSession here. `shared` is first
+        // touched on the main thread during plugin registration, and
+        // +[NSURLSession _sessionWithConfiguration:...] blocks on nsurlsessiond. After a
+        // reboot before first unlock that never returns -> 0x8BADF00D watchdog kill.
+        // The session is created lazily (see `session`) and warmed up off-main below.
+        // Warm-up (rather than purely lazy) matters: when iOS relaunches the app to
+        // deliver background-transfer events, the session with this identifier must be
+        // recreated promptly or those events are never delivered.
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self = self else { return }
+            _ = self.session
+            self.restoreTaskIdMappings()
+        }
     }
 
     // MARK: - Properties
 
-    private var session: URLSession!
+    private let sessionLock = NSLock()
+    private var _session: URLSession?
+
+    /// Lazily created, lock-guarded. First access may block the *calling* thread while
+    /// nsurlsessiond answers, so callers on the main thread during launch must not hit
+    /// this — `init()` warms it up on a background queue instead (issue #102).
+    private var session: URLSession {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+        if let s = _session { return s }
+        let s = createBackgroundSession()
+        _session = s
+        return s
+    }
     private let sessionIdentifier = "dev.brewkits.native_workmanager.background"
 
     private var downloadHandlers: [String: (Result<URL, Error>) -> Void] = [:]
