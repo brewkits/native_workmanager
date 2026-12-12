@@ -48,7 +48,7 @@ kotlin {
 
 > `kotlinOptions {}` inside `android {}` no longer exists on AGP 9. Use the top-level
 > `kotlin { compilerOptions { … } }` block shown above; it also works on AGP 8 with KGP 2.x.
-> The plugin itself needs **Flutter 3.44+** and supports Flutter's Built-in Kotlin
+> The plugin itself needs **Flutter 3.47+** and supports Flutter's Built-in Kotlin
 > (`android.builtInKotlin=true`) — see issue #76.
 
 **Why API 26?**

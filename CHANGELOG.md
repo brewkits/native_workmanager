@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Minimum Flutter raised from 3.44 to 3.47** (`environment.flutter: '>=3.47.0'`). No API
+  changes; `package:flutter/material.dart` is intentionally kept in `TaskProgressCard`.
+  Projects on Flutter 3.44–3.46 must stay on 1.10.x.
+
 ### Fixed
 - **Issue #102 — iOS watchdog crash (`0x8BADF00D`) on background launch before first unlock:**
   `BackgroundSessionManager.init()` created the background `URLSession` synchronously, and

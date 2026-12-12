@@ -22,7 +22,8 @@ environment:
   # 3.44 is the first Flutter that applies the Kotlin Gradle Plugin to plugins
   # itself — android/build.gradle relies on that since it no longer applies KGP
   # (issue #76, Built-in Kotlin migration).
-  flutter: '>=3.44.0'
+  # Minimum raised to 3.47 (from 3.44); 3.47 also covers the KGP behaviour above.
+  flutter: '>=3.47.0'
 
 dependencies:
   flutter:
