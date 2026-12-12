@@ -17,6 +17,36 @@ class BackgroundSessionManagerTests: XCTestCase {
                       "BackgroundSessionManager.shared must be the same object on every access")
     }
 
+    // MARK: - Issue #102 (watchdog 0x8BADF00D before first unlock)
+
+    /// Touching `shared` and setting delegates — exactly what plugin registration does on the
+    /// main thread — must not synchronously create the background URLSession.
+    func testIssue102_firstAccessOnMainThread_doesNotBlock() {
+        let exp = expectation(description: "main-thread access returns")
+        DispatchQueue.main.async {
+            let start = Date()
+            let m = BackgroundSessionManager.shared
+            m.richProgressDelegate = { _, _ in }
+            m.relaunchCompletionDelegate = { _, _ in }
+            XCTAssertLessThan(Date().timeIntervalSince(start), 1.0)
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 5)
+    }
+
+    /// The lazy session must still be created and usable (cancel goes through `session`).
+    func testIssue102_lazySession_isUsableFromConcurrentCallers() {
+        let group = DispatchGroup()
+        for i in 0..<8 {
+            group.enter()
+            DispatchQueue.global().async {
+                BackgroundSessionManager.shared.cancel(taskId: "issue102-\(i)")
+                group.leave()
+            }
+        }
+        XCTAssertEqual(group.wait(timeout: .now() + 10), .success)
+    }
+
     // MARK: - Task ID Management
 
     func testPendingTaskIds_initiallyEmpty() {
