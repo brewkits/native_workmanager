@@ -32,9 +32,15 @@ internal class ConcurrencyLimitedWorker(
     private val delegate: AndroidWorker,
     private val onAdmitted: suspend () -> Unit = {}
 ) : AndroidWorker {
-    override suspend fun doWork(input: String?, env: WorkerEnvironment): WorkerResult =
-        TaskConcurrency.limiter.withPermit {
-            onAdmitted()
-            delegate.doWork(input, env)
+    override suspend fun doWork(input: String?, env: WorkerEnvironment): WorkerResult {
+        // Checked before waiting for a slot (no permit, no foreground promotion for a task
+        // that will not run) and again after, because the wait itself can pass the deadline.
+        DeadlineGuard.check(input)?.let { return it }
+        return TaskConcurrency.limiter.withPermit {
+            DeadlineGuard.check(input) ?: run {
+                onAdmitted()
+                delegate.doWork(input, env)
+            }
         }
+    }
 }

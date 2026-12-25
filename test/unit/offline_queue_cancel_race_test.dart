@@ -46,6 +46,7 @@ class _FakeQueuePlatform extends MethodChannelNativeWorkManager {
     required Constraints constraints,
     required ExistingTaskPolicy existingPolicy,
     String? tag,
+    DateTime? deadline,
   }) async {
     enqueued.add(taskId);
     return ScheduleResult.accepted;

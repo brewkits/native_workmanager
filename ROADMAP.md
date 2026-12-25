@@ -12,7 +12,9 @@ Picked on 2026-12-25 from a review of this file against the code and the release
 - **Device tests that say why they failed** — the nightly `Device tests` workflow failed 19 of
   19 runs with `unknown failure` for every group, because `scripts/run_device_groups.py`
   dropped the `flutter test` output whenever it had no `[E]` line.
-- **Expose the kmpworkmanager 3.4.0 surface still missing in Dart** — see the list below.
+- **Expose the kmpworkmanager 3.4.0 surface still missing in Dart** — `deadline`,
+  `ExistingTaskPolicy.update` and `cancelByWorkerClass` *(done on `release/v1.12.0`)*; see the
+  list below for what stays open and why.
 - **Android 16/17 and iOS 26** — Android 17's memory limiter can kill the process that hosts a
   `DartWorker`'s Flutter engine, and Android 16 puts jobs that run beside a foreground service
   under the job quota; neither is visible from Dart today. iOS 26's `BGContinuedProcessingTask`
@@ -89,12 +91,19 @@ Closed since the v1.7.0 plan was written:
 ### Not yet exposed in Dart (follow-up)
 kmpworkmanager 3.4.0 shipped a WorkManager-parity API surface. Status in this plugin:
 - **Task tags + `cancelByTag(tag)`** — available: the plugin keeps its own tag index
-  (`NativeWorkManager.cancelByTag`). `cancelByWorkerClass(name)` is not exposed yet.
-- **Per-task `deadlineMs`** — not exposed. Needs `ScheduleResult.deadlineAlreadyPassed`, which
-  the Android plugin already forwards but `_parseScheduleResult` does not recognise.
-- **Chain `mergeOutputFromPreviousStep`** — not exposed; `{{taskId.outputKey}}` placeholders
-  are the only hand-off today.
-- **`ExistingPolicy.UPDATE`** — not exposed.
+  (`NativeWorkManager.cancelByTag`). `cancelByWorkerClass(name)` — available since 1.12.0.
+- **Per-task deadline** — available since 1.12.0 for one-time tasks (`enqueue(deadline:)`,
+  `ScheduleResult.deadlineAlreadyPassed`, `TaskEvent.isDeadlineExceeded`). Enforced by the
+  plugin itself, not kmpworkmanager's `deadlineMs`: the plugin schedules one-time and periodic
+  work directly (WorkManager on Android, its own `Task`/BGTask path on iOS), and kmpworkmanager's
+  Android guard reports a skipped task as a success. Not yet for chain steps.
+- **Chain `mergeOutputFromPreviousStep`** — deferred. Chains are run by this plugin
+  (`ChainHelper` on Android, the chain executor in `NativeWorkmanagerPlugin+Execution.swift`
+  on iOS), not by kmpworkmanager's `TaskChain`, so the kmpworkmanager flag does nothing here.
+  A plugin-side merge needs a design first: built-in workers take typed config keys, custom
+  workers take one JSON string, and a parallel step has several outputs to merge.
+  `{{taskId.outputKey}}` placeholders remain the hand-off.
+- **`ExistingPolicy.UPDATE`** — available since 1.12.0 as `ExistingTaskPolicy.update`.
 - **HMAC request signing + token refresh on 401** — available through the plugin's own
   `RequestSigning` and `TokenRefreshConfig` on the HTTP workers.
 

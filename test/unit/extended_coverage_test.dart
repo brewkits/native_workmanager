@@ -46,6 +46,7 @@ class _FakeClientPlatform extends MethodChannelNativeWorkManager {
     Constraints constraints = const Constraints(),
     ExistingTaskPolicy existingPolicy = ExistingTaskPolicy.replace,
     String? tag,
+    DateTime? deadline,
   }) async {
     return ScheduleResult.accepted;
   }

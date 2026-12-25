@@ -132,6 +132,9 @@ class FakeWorkManager implements IWorkManager {
   /// All [cancelByTag] values in order.
   final List<String> cancelledTags = [];
 
+  /// All [cancelByWorkerClass] values in order.
+  final List<String> cancelledWorkerClasses = [];
+
   /// Whether [cancelAll] was called.
   bool cancelAllCalled = false;
 
@@ -182,6 +185,7 @@ class FakeWorkManager implements IWorkManager {
     Constraints constraints = const Constraints(),
     ExistingTaskPolicy existingPolicy = ExistingTaskPolicy.replace,
     String? tag,
+    DateTime? deadline,
   }) async {
     enqueued.add(
       EnqueueCall(
@@ -191,6 +195,7 @@ class FakeWorkManager implements IWorkManager {
         constraints: constraints,
         existingPolicy: existingPolicy,
         tag: tag,
+        deadline: deadline,
       ),
     );
     return TaskHandler(
@@ -281,6 +286,10 @@ class FakeWorkManager implements IWorkManager {
       cancelledTags.add(tag);
 
   @override
+  Future<void> cancelByWorkerClass(String workerClassName) async =>
+      cancelledWorkerClasses.add(workerClassName);
+
+  @override
   Future<void> cancelAll() async => cancelAllCalled = true;
 
   @override
@@ -369,6 +378,7 @@ class EnqueueCall {
     required this.constraints,
     required this.existingPolicy,
     this.tag,
+    this.deadline,
   });
 
   final String taskId;
@@ -377,6 +387,9 @@ class EnqueueCall {
   final Constraints constraints;
   final ExistingTaskPolicy existingPolicy;
   final String? tag;
+
+  /// The `deadline` passed to `enqueue()`, if any.
+  final DateTime? deadline;
 
   // L-02 fix: implement == and hashCode so expect(wm.enqueued, contains(...))
   // works correctly in tests.
