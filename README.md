@@ -1,22 +1,23 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/brewkits/native_workmanager/main/assets/logo.svg" height="108" alt="native_workmanager" />
-</p>
+<div align="center">
 
-<h1 align="center">native_workmanager</h1>
+<img src="https://raw.githubusercontent.com/brewkits/native_workmanager/main/assets/logo.svg" height="108" alt="native_workmanager logo" />
 
-<p align="center">
-  Background tasks for Flutter — <strong>25+ built-in workers, zero Flutter Engine overhead.</strong><br/>
-  HTTP, file ops, image processing, encryption — all in pure Kotlin & Swift.
-</p>
+# native_workmanager
 
-<p align="center">
-  <a href="https://pub.dev/packages/native_workmanager"><img src="https://img.shields.io/pub/v/native_workmanager.svg" alt="pub.dev"></a>
-  <a href="https://pub.dev/packages/native_workmanager/score"><img src="https://img.shields.io/pub/points/native_workmanager?label=pub%20points" alt="Pub Points"></a>
-  <a href="https://github.com/brewkits/native_workmanager/actions"><img src="https://github.com/brewkits/native_workmanager/workflows/ci/badge.svg" alt="CI"></a>
-  <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT"></a>
-  <img src="https://img.shields.io/badge/Android-8.0%2B-brightgreen.svg" alt="Android 8.0+">
-  <img src="https://img.shields.io/badge/iOS-14.0%2B-lightgrey.svg" alt="iOS 14.0+">
-</p>
+**Zero-Engine background task scheduler for Flutter — 25+ native Kotlin & Swift workers**
+
+*Android `WorkManager` & iOS `BGTaskScheduler` · Resumable HTTP, EXIF image, AES-256-GCM crypto & file pipelines · No Dart isolate boot cost*
+
+[![pub.dev](https://img.shields.io/pub/v/native_workmanager?style=flat-square&color=02569B&label=pub.dev)](https://pub.dev/packages/native_workmanager)
+[![pub points](https://img.shields.io/pub/points/native_workmanager?style=flat-square&color=0D9488&label=pub%20points)](https://pub.dev/packages/native_workmanager/score)
+[![CI](https://img.shields.io/github/actions/workflow/status/brewkits/native_workmanager/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/brewkits/native_workmanager/actions/workflows/ci.yml)
+[![Flutter](https://img.shields.io/badge/Flutter-3.47%2B-0284C7?style=flat-square&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Platforms](https://img.shields.io/badge/Platforms-Android%208.0%2B%20%7C%20iOS%2014.0%2B-1F2937?style=flat-square)](https://pub.dev/packages/native_workmanager)
+[![License](https://img.shields.io/badge/License-MIT-2563EB?style=flat-square)](https://opensource.org/licenses/MIT)
+
+[Quick Start](#quick-start) &nbsp;·&nbsp; [Why Switch](#why-developers-switch-from-workmanager) &nbsp;·&nbsp; [25+ Workers](#25-built-in-workers) &nbsp;·&nbsp; [Certificate Pinning](#tls-certificate-pinning) &nbsp;·&nbsp; [Task Chains](#task-chains) &nbsp;·&nbsp; [Dart Workers](#custom-dart-workers) &nbsp;·&nbsp; [Documentation](#documentation)
+
+</div>
 
 ---
 
@@ -112,7 +113,7 @@ for how to measure them on your own hardware.
 
 > **If you only do HTTP syncs and file ops, you probably don't need Dart workers at all.** Use the native workers directly — they're production-hardened and need zero engine overhead.
 > 
-> 📖 **Deep Dive:** Read the [Architecture & Best Practices Guide](doc/BEST_PRACTICES.md) for the dual-mode decision tree, reliability patterns, and the current state of performance measurement.
+> **Deep Dive:** Read the [Architecture & Best Practices Guide](doc/BEST_PRACTICES.md) for the dual-mode decision tree, reliability patterns, and the current state of performance measurement.
 
 ---
 
@@ -376,7 +377,7 @@ Future<bool> syncHealthData(Map<String, dynamic>? input) async { ... }
 
 ---
 
-## 🔌 Selective Plugin Registration (Recommended)
+## Selective Plugin Registration (Recommended)
 
 By default, `native_workmanager` runs with `registerPlugins: false`. This follows our **Zero-Engine I/O** principle to avoid loading plugins the background task never uses, and to prevent hardware side-effects (like Bluetooth or Audio disconnects when a background task finishes).
 
@@ -471,7 +472,7 @@ See [Migration Guide](doc/MIGRATION_GUIDE.md) for a step-by-step walkthrough.
 ## Common Use Cases
 
 <details>
-<summary><strong>📥 Resumable large file download</strong></summary>
+<summary><strong>Resumable large file download</strong></summary>
 
 ```dart
 await NativeWorkManager.enqueue(
@@ -488,7 +489,7 @@ await NativeWorkManager.enqueue(
 </details>
 
 <details>
-<summary><strong>🔐 Encrypt &amp; upload sensitive file</strong></summary>
+<summary><strong>Encrypt &amp; upload sensitive file</strong></summary>
 
 ```dart
 await NativeWorkManager
@@ -513,7 +514,7 @@ await NativeWorkManager
 </details>
 
 <details>
-<summary><strong>⏱ Periodic background sync</strong></summary>
+<summary><strong>Periodic background sync</strong></summary>
 
 ```dart
 await NativeWorkManager.enqueue(
@@ -532,7 +533,7 @@ await NativeWorkManager.enqueue(
 </details>
 
 <details>
-<summary><strong>📸 Photo backup pipeline</strong></summary>
+<summary><strong>Photo backup pipeline</strong></summary>
 
 ```dart
 await NativeWorkManager
@@ -599,6 +600,8 @@ NativeWorkManager.events.listen((event) {
 
 ---
 
-MIT License · Made by [BrewKits](https://brewkits.dev)
+<div align="center">
 
-*Found this useful? A ⭐ on [GitHub](https://github.com/brewkits/native_workmanager) helps others discover it.*
+**[BrewKits](https://brewkits.dev)** &nbsp;·&nbsp; [Library Page](https://brewkits.dev/libraries/native-workmanager) &nbsp;·&nbsp; [pub.dev](https://pub.dev/packages/native_workmanager) &nbsp;·&nbsp; [Issues](https://github.com/brewkits/native_workmanager/issues) &nbsp;·&nbsp; MIT License
+
+</div>
