@@ -78,6 +78,7 @@ abstract class NativeWorkManagerPlatform extends PlatformInterface {
     required Constraints constraints,
     required ExistingTaskPolicy existingPolicy,
     String? tag,
+    DateTime? deadline,
   }) {
     throw UnimplementedError('enqueue() has not been implemented.');
   }
@@ -85,6 +86,11 @@ abstract class NativeWorkManagerPlatform extends PlatformInterface {
   /// Cancel all tasks with a specific tag.
   Future<void> cancelByTag({required String tag}) {
     throw UnimplementedError('cancelByTag() has not been implemented.');
+  }
+
+  /// Cancel all tasks whose worker class is [workerClassName].
+  Future<void> cancelByWorkerClass({required String workerClassName}) {
+    throw UnimplementedError('cancelByWorkerClass() has not been implemented.');
   }
 
   /// Get all tasks with a specific tag.

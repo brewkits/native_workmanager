@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Per-task `deadline`** on `NativeWorkManager.enqueue()` (one-time tasks). A task that has
+  not started by then is skipped instead of run late: it emits a failed `TaskEvent` with
+  `isDeadlineExceeded == true` (message starts with `TaskEvent.deadlineExceededMessage`) and is
+  not retried. A deadline already passed at `enqueue()` schedules nothing and returns
+  `ScheduleResult.deadlineAlreadyPassed`. Enforced by the plugin on both platforms, before and
+  after waiting for a `maxConcurrentTasks` slot. Using it with any other trigger throws
+  `ArgumentError`.
+- **`ExistingTaskPolicy.update`**: changes a periodic task's input and constraints without
+  restarting its schedule (Android `ExistingPeriodicWorkPolicy.UPDATE`; iOS keeps the pending
+  request's `earliestBeginDate`). For a one-time task it behaves like `replace`.
+- **`NativeWorkManager.cancelByWorkerClass(name)`**: cancels every task of one worker class,
+  whatever its tag. Also on `IWorkManager`, `NativeWorkManagerClient` and `FakeWorkManager`
+  (`cancelledWorkerClasses`).
+
+### Changed
+- `ScheduleResult` gains `deadlineAlreadyPassed` and `ExistingTaskPolicy` gains `update`. An
+  exhaustive `switch` over either enum needs a new case. `DEADLINE_ALREADY_PASSED` from native
+  used to be logged and read as `accepted`.
+- `NativeWorkManagerPlatform.enqueue()` and `IWorkManager.enqueue()` take `DateTime? deadline`,
+  and `IWorkManager` has `cancelByWorkerClass`. Your own implementations of either need the
+  new parameter and method.
+
 ### Fixed
 - **iOS TLS pinning refused every connection to a host with an RSA-2048 key** (since 1.8.0).
   The SubjectPublicKeyInfo header for RSA-2048 was copied from kmpworkmanager 3.5.0, which

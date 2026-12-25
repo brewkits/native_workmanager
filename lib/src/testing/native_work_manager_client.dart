@@ -58,6 +58,7 @@ class NativeWorkManagerClient implements IWorkManager {
     Constraints constraints = const Constraints(),
     ExistingTaskPolicy existingPolicy = ExistingTaskPolicy.replace,
     String? tag,
+    DateTime? deadline,
   }) =>
       NativeWorkManager.enqueue(
         taskId: taskId,
@@ -66,6 +67,7 @@ class NativeWorkManagerClient implements IWorkManager {
         constraints: constraints,
         existingPolicy: existingPolicy,
         tag: tag,
+        deadline: deadline,
       );
 
   @override
@@ -87,6 +89,10 @@ class NativeWorkManagerClient implements IWorkManager {
   @override
   Future<void> cancelByTag({required String tag}) =>
       NativeWorkManager.cancelByTag(tag: tag);
+
+  @override
+  Future<void> cancelByWorkerClass(String workerClassName) =>
+      NativeWorkManager.cancelByWorkerClass(workerClassName);
 
   @override
   Future<void> cancelAll() => NativeWorkManager.cancelAll();

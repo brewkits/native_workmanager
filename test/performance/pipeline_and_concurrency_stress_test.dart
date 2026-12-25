@@ -37,6 +37,7 @@ class _BenchmarkPlatform extends MethodChannelNativeWorkManager {
     Constraints constraints = const Constraints(),
     ExistingTaskPolicy existingPolicy = ExistingTaskPolicy.replace,
     String? tag,
+    DateTime? deadline,
   }) async {
     totalEnqueued++;
     return ScheduleResult.accepted;

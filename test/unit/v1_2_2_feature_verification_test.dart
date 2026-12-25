@@ -65,6 +65,7 @@ class _CapturingPlatform extends NativeWorkManagerPlatform
     required Constraints constraints,
     required ExistingTaskPolicy existingPolicy,
     String? tag,
+    DateTime? deadline,
   }) async {
     capturedConstraints = constraints;
     return ScheduleResult.accepted;

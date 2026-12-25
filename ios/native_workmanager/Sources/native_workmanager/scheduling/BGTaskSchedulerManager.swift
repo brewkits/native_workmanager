@@ -246,6 +246,20 @@ class BGTaskSchedulerManager {
         }
     }
 
+    /// Whether `taskId` is waiting for its next BGTask run.
+    func hasPendingTask(taskId: String) -> Bool {
+        queue.sync { pendingTasks.contains(where: { $0.taskId == taskId }) }
+    }
+
+    /// The `earliestBeginDate` of the request already submitted for `identifier`, if any
+    /// is still pending. Used by `ExistingTaskPolicy.update` (1.12.0) to resubmit without
+    /// moving the next run. Calls `completion` on an arbitrary queue.
+    func pendingEarliestBeginDate(identifier: String, completion: @escaping (Date?) -> Void) {
+        BGTaskScheduler.shared.getPendingTaskRequests { requests in
+            completion(requests.first(where: { $0.identifier == identifier })?.earliestBeginDate)
+        }
+    }
+
     /// Cancel a scheduled task.
     func cancelTask(taskId: String) {
         queue.sync {
