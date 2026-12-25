@@ -272,6 +272,7 @@ class NativeWorkmanagerPlugin : FlutterPlugin, MethodCallHandler,
                 "getServerFilename" -> handleGetServerFilename(call, safeResult)
                 "openFile" -> handleOpenFile(call, safeResult)
                 "batteryRestriction" -> handleBatteryRestriction(safeResult)
+                "recentProcessExits" -> handleRecentProcessExits(call, safeResult)
                 "openBatteryOptimizationSettings" ->
                     handleOpenBatteryOptimizationSettings(safeResult)
                 "requestDisableBatteryOptimization" ->

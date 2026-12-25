@@ -17,6 +17,7 @@ static NSMutableSet<NSString *> *gRegisteredInLoad;
 static NSMutableDictionary<NSString *, NWMBGTaskHandler> *gHandlers;
 static NSMutableDictionary<NSString *, NSMutableArray<BGTask *> *> *gBufferedTasks;
 static NSMutableDictionary<NSString *, NSNumber *> *gRegisterAttempts;
+static NSMutableDictionary<NSString *, NWMBGTaskHandler> *gDynamicHandlers;
 
 @implementation NWMBGTaskRegistrar
 
@@ -28,6 +29,7 @@ static NSMutableDictionary<NSString *, NSNumber *> *gRegisterAttempts;
     gHandlers = [NSMutableDictionary dictionary];
     gBufferedTasks = [NSMutableDictionary dictionary];
     gRegisterAttempts = [NSMutableDictionary dictionary];
+    gDynamicHandlers = [NSMutableDictionary dictionary];
 
     if (@available(iOS 13.0, *)) {
         for (NSString *identifier in self.pluginTaskIdentifiers) {
@@ -95,6 +97,61 @@ static NSMutableDictionary<NSString *, NSNumber *> *gRegisterAttempts;
                 NSLog(@"native_workmanager: failed to register BGTask handler '%@': %@ — %@. "
                       @"Background execution for this identifier is disabled for this launch. "
                       @"See doc/TROUBLESHOOTING.md (Issue #36).",
+                      identifier, exception.name, exception.reason);
+                return NO;
+            }
+        }
+    }
+    return NO;
+}
+
++ (BOOL)registerDynamicIdentifier:(NSString *)identifier
+                permittedWildcard:(NSString *)wildcard
+                          handler:(NWMBGTaskHandler)handler {
+    if (@available(iOS 13.0, *)) {
+        if (![wildcard hasSuffix:@"*"] ||
+            ![identifier hasPrefix:[wildcard substringToIndex:wildcard.length - 1]]) {
+            NSLog(@"native_workmanager: '%@' does not match the permitted pattern '%@'.", identifier, wildcard);
+            return NO;
+        }
+        NSArray *permitted = [NSBundle.mainBundle
+            objectForInfoDictionaryKey:@"BGTaskSchedulerPermittedIdentifiers"];
+        if (![permitted isKindOfClass:[NSArray class]] || ![permitted containsObject:wildcard]) {
+            NSLog(@"native_workmanager: '%@' is not in Info.plist BGTaskSchedulerPermittedIdentifiers — "
+                  @"continued processing is disabled. Run `dart run native_workmanager:setup` to add it.",
+                  wildcard);
+            return NO;
+        }
+        @synchronized(self) {
+            gDynamicHandlers[identifier] = [handler copy];
+            if ([gRegistered containsObject:identifier]) {
+                return YES;
+            }
+            @try {
+                BOOL accepted = [BGTaskScheduler.sharedScheduler
+                    registerForTaskWithIdentifier:identifier
+                                       usingQueue:nil
+                                    launchHandler:^(BGTask *task) {
+                                        NWMBGTaskHandler current = nil;
+                                        @synchronized([NWMBGTaskRegistrar class]) {
+                                            current = gDynamicHandlers[identifier];
+                                        }
+                                        if (current != nil) {
+                                            current(task);
+                                        } else {
+                                            [task setTaskCompletedWithSuccess:NO];
+                                        }
+                                    }];
+                if (accepted) {
+                    [gRegistered addObject:identifier];
+                } else {
+                    [gDynamicHandlers removeObjectForKey:identifier];
+                    NSLog(@"native_workmanager: BGTaskScheduler rejected registration of '%@'.", identifier);
+                }
+                return accepted;
+            } @catch (NSException *exception) {
+                [gDynamicHandlers removeObjectForKey:identifier];
+                NSLog(@"native_workmanager: failed to register BGTask handler '%@': %@ — %@.",
                       identifier, exception.name, exception.reason);
                 return NO;
             }

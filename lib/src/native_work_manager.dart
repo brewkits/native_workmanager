@@ -13,6 +13,7 @@ import 'enqueue_request.dart';
 import 'events.dart';
 import 'observability.dart';
 import 'platform_interface.dart';
+import 'process_exit.dart';
 import 'remote_trigger.dart';
 import 'middleware.dart';
 import 'task_chain.dart';
@@ -1776,6 +1777,30 @@ class NativeWorkManager {
   /// budget and there is no exemption to request.
   static Future<BatteryRestrictionReport> batteryRestriction() {
     return NativeWorkManagerPlatform.instance.batteryRestriction();
+  }
+
+  /// Why the app's process ended recently, newest first (Android 11+).
+  ///
+  /// Use it when a background task never reported back: the OS may have killed
+  /// the process it ran in. A `DartWorker` runs a Flutter engine in that
+  /// process, so it is the usual victim when memory runs short, and Android 17
+  /// adds a memory limiter that kills an app over its RAM budget
+  /// ([ProcessExitInfo.isMemoryLimiter]).
+  ///
+  /// ```dart
+  /// final exits = await NativeWorkManager.recentProcessExits(max: 5);
+  /// if (exits.any((e) => e.isMemoryKill)) {
+  ///   // Prefer native workers over DartWorker for this job, or split it up.
+  /// }
+  /// ```
+  ///
+  /// Returns at most [max] entries (1 to 50). Empty on iOS, on Android 10 and
+  /// older, and when the history cannot be read. Does not require [initialize].
+  ///
+  /// Added in 1.12.0.
+  static Future<List<ProcessExitInfo>> recentProcessExits({int max = 10}) {
+    return NativeWorkManagerPlatform.instance
+        .recentProcessExits(max: max.clamp(1, 50));
   }
 
   /// Opens the system battery-optimization settings screen (Android).

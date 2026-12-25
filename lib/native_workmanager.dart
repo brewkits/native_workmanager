@@ -35,8 +35,10 @@
 library;
 
 export 'src/battery_restriction.dart';
+export 'src/process_exit.dart';
 export 'src/constraints.dart';
 export 'src/foreground_notification_config.dart';
+export 'src/ios_continued_processing.dart';
 export 'src/task_id.dart';
 export 'src/enqueue_request.dart';
 export 'src/events.dart';

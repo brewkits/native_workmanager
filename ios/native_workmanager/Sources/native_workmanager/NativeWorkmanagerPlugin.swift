@@ -285,6 +285,10 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
             ])
         case "openBatteryOptimizationSettings":
             result(false)
+        // Android's ApplicationExitInfo history has no iOS equivalent an app can read
+        // (MetricKit reports arrive later, by delivery, not on request), so the list is empty.
+        case "recentProcessExits":
+            result([])
         case "requestDisableBatteryOptimization":
             result("notSupported")
         case "debugBGTaskRegistration": // issue_36 regression probe (iOS-only, debug/testing)
@@ -468,6 +472,24 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
         // request, matching WorkManager's ExistingWorkPolicy.KEEP on Android, which also
         // always reports the enqueue as accepted regardless of whether it was a no-op.
         let existingPolicyStr = (args["existingPolicy"] as? String)?.lowercased() ?? "replace"
+
+        // iOS 26 continued processing (Constraints.iosContinuedProcessing), 1.12.0: only for a
+        // task that should start now, and not when `keep` would ignore this request anyway.
+        let keepsRunningTask = existingPolicyStr == "keep" && stateQueue.sync { activeTasks[taskId] != nil }
+        if initialDelayMs == 0, !keepsRunningTask,
+           startAsContinuedProcessingIfRequested(
+               taskId: taskId,
+               workerClassName: workerClassName,
+               workerConfig: workerConfig,
+               constraintsMap: directConstraintsMap,
+               qos: directQos,
+               retryConfig: directRetryConfig,
+               deadline: deadline
+           ) {
+            result("ACCEPTED")
+            return
+        }
+
         var skippedForKeep = false
         // Minted here (not lazily inside executeDartWorkerViaMethodChannel) only for
         // DartCallbackWorker — see replaceActiveTask's doc comment. Any other worker

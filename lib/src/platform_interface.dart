@@ -1,6 +1,7 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
 import 'battery_restriction.dart';
+import 'process_exit.dart';
 import 'constraints.dart';
 import 'events.dart';
 import 'method_channel.dart';
@@ -197,6 +198,11 @@ abstract class NativeWorkManagerPlatform extends PlatformInterface {
   /// Reports what the platform knows about background battery restrictions.
   Future<BatteryRestrictionReport> batteryRestriction() {
     throw UnimplementedError('batteryRestriction() has not been implemented.');
+  }
+
+  /// Recent ends of the app process (Android 11+); empty elsewhere.
+  Future<List<ProcessExitInfo>> recentProcessExits({int max = 10}) {
+    throw UnimplementedError('recentProcessExits() has not been implemented.');
   }
 
   /// Opens the system battery-optimization settings screen.
