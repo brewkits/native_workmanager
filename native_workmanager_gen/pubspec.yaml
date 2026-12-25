@@ -6,6 +6,14 @@ description: >
   @WorkerCallback annotations.
 repository: https://github.com/brewkits/native_workmanager
 homepage: https://github.com/brewkits/native_workmanager/tree/main/native_workmanager_gen
+issue_tracker: https://github.com/brewkits/native_workmanager/issues
+
+topics:
+  - background
+  - codegen
+  - build-runner
+  - workmanager
+  - source-gen
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
