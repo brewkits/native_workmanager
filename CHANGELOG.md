@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   by sending the pinned CA next to a leaf it did not sign. A mismatch now logs the computed
   pins of the chain, so a rotated key can be added without redoing the handshake by hand.
 
+### Internal
+- Device-test runner (`scripts/run_device_groups.py`) keeps every group's full `flutter test`
+  output, prints the end of it when a group failed without a test result, and stops after the
+  first group when no test could start (build, install or launch problem). The nightly job
+  had reported `unknown failure` for every group in all 19 runs since it was added, with no
+  way to see why. Logs are uploaded as a workflow artifact. `CI` now also runs for
+  `release/*` branches.
+
 ## [1.11.1] - 2026-12-12
 
 Dart-only patch. Backwards compatible.

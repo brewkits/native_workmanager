@@ -104,3 +104,4 @@ pubspec_overrides.yaml
 
 # Gradle build output of the example app (a problems-report.html was committed by mistake)
 example/android/build/
+device-test-logs/
