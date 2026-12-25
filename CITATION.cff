@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "native_workmanager"
+abstract: "Background task scheduler for Flutter with zero Flutter Engine / Dart isolate overhead. 25+ native Kotlin & Swift workers (HTTP sync, upload/download, image, crypto, files) and resumable task chains on Android WorkManager & iOS BGTaskScheduler."
+authors:
+  - family-names: "Nguyen"
+    given-names: "Tuan Viet"
+    orcid: "https://orcid.org/0009-0009-7570-8672"
+    affiliation: "BrewKits"
+license: MIT
+repository-code: "https://github.com/brewkits/native_workmanager"
+url: "https://brewkits.dev/libraries"
+keywords:
+  - android
+  - android-workmanager
+  - background-fetch
+  - background-jobs
+  - background-processing
+  - background-sync
+  - background-tasks
+  - bgtaskscheduler
