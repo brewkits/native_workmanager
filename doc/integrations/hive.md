@@ -21,7 +21,7 @@ This guide shows how to use Hive with native_workmanager for background data syn
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.4.1
+  native_workmanager: ^1.12.0
   hive: ^2.2.3
   hive_flutter: ^1.2.1
 
@@ -752,7 +752,7 @@ final box = await Hive.openBox('corrupted_box');
 ## Additional Resources
 
 - [Hive Documentation](https://docs.hivedb.dev/)
-- [native_workmanager Dart Workers](../EXTENSIBILITY.md)
+- [Custom native workers](../use-cases/07-custom-native-workers.md)
 - [Offline-First Architecture](../use-cases/)
 
 ---

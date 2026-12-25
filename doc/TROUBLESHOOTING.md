@@ -464,7 +464,7 @@ Or use the **Background Tasks** instrument in Instruments.
 ## See Also
 
 - [iOS Background Execution Limits](IOS_BACKGROUND_LIMITS.md)
-- [Platform Consistency](PLATFORM_CONSISTENCY.md)
+- [iOS Background Limits](IOS_BACKGROUND_LIMITS.md)
 - [Security Guide](SECURITY.md)
 - [Custom Workers](use-cases/07-custom-native-workers.md)
 - [Chain Processing Use Case](use-cases/06-chain-processing.md)

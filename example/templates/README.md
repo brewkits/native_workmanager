@@ -282,10 +282,10 @@ await NativeWorkManager.enqueue(...);
 
 ## 📚 Additional Resources
 
-- [Getting Started Guide](../../docs/GETTING_STARTED.md)
-- [Use Case Examples](../../docs/use-cases/)
-- [API Reference](../../docs/API_REFERENCE.md)
-- [Production Guide](../../docs/PRODUCTION_GUIDE.md)
+- [Getting Started Guide](../../doc/GETTING_STARTED.md)
+- [Use Case Examples](../../doc/use-cases/)
+- [API Reference](../../doc/API_REFERENCE.md)
+- [Best Practices](../../doc/BEST_PRACTICES.md)
 
 ---
 

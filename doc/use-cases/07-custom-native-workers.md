@@ -459,7 +459,7 @@ See [`example/lib/pages/comprehensive_demo_page.dart`](../../example/lib/pages/c
 
 - [Task Chains with Custom Workers](06-chain-processing.md) - Combine custom + built-in workers
 - [Hybrid Workflows](05-hybrid-workflow.md) - Mix native and Dart workers
-- [Architecture Guide](../ARCHITECTURE.md) - Understand the worker factory pattern
+- [API Reference](../API_REFERENCE.md) - Worker factory and registration API
 
 ---
 

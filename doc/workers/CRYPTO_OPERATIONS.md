@@ -462,9 +462,9 @@ if (userPassword != storedPassword) {
 
 ## See Also
 
-- **[HttpDownloadWorker](./HTTP_DOWNLOAD.md)** - Download files before hashing
-- **[HttpUploadWorker](./HTTP_UPLOAD.md)** - Upload encrypted files
-- **[FileCompressionWorker](./FILE_COMPRESSION.md)** - Compress before encryption
+- **[HttpDownloadWorker](../API_REFERENCE.md)** - Download files before hashing
+- **[HttpUploadWorker](../API_REFERENCE.md)** - Upload encrypted files
+- **[FileCompressionWorker](../API_REFERENCE.md)** - Compress before encryption
 - **[Task Chains Guide](../use-cases/06-chain-processing.md)** - Build secure workflows
 
 ---

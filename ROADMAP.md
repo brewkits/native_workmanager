@@ -2,32 +2,53 @@
 
 Our mission is to provide the most robust, efficient, and secure background execution engine for Flutter.
 
-## 🔜 Planned (v1.7.0)
+## 🔜 Planned (v1.12.0)
 
-- **Test against the declared minimum Flutter, not just the current one.** v1.6.0 moved
-  `.flutter-version` from 3.27.4 to 3.41.9 so CI validates what the library is actually shipped
-  against — but the published floor is still `flutter: '>=3.27.0'`, and nothing verifies it any
-  more. A two-entry CI matrix (floor + current) is the honest fix; until then the floor is a
-  claim, not a tested guarantee.
-- **Android: `FileSystemWorker` tasks complete but never emit a completion `TaskEvent`.**
-  Found while auditing the benchmark harness. `NativeWorker.fileCopy` finishes — `getTaskRecord`
-  reports `status=completed` with real result data — but nothing arrives on
-  `NativeWorkManager.events`, so an app awaiting the event waits forever. Not a timing race:
-  a 60 MB copy is just as silent as a tiny one, while `hashFile` on **the same 60 MB file**
-  emits normally. Suspect `NativeWorkmanagerPlugin+EventChannel.kt`, which guards the fallback
-  emission on `taskStatuses[taskId] != "completed"` while the TaskEventBus handler sets that
-  same map before emitting — two dedup mechanisms that can disagree and drop the event between
-  them. Filed as an issue with the reproduction.
-- **Audit the benchmark harness before publishing any figure from it.** *(done in v1.6.x — see
-  below; kept here only for the RAM instrument, which still does not exist.)* The first recorded run
-  (`benchmark/results/2026-09-06-ios-simulator/`) has the Dart-worker path reporting *faster*
-  than the native path, and `chain_3_steps_ms` returning the timeout sentinel. Both need
-  explaining — the two latency benchmarks do not appear to measure the same span. There is also
-  no RAM instrument at all, which is why the memory claim had nothing behind it.
-- **Push the iOS graph-node stagger into the bridge.** `TaskGraph` currently adds a 1-second delay
-  to each node on iOS to work around BGTaskScheduler dropping back-to-back submissions
-  (`_iosNodeSubmissionStagger`). It is a platform detail sitting in Dart domain logic; it belongs
-  in the iOS scheduling layer, which needs a per-submission hook in KMP first.
+Picked on 2026-12-25 from a review of this file against the code and the released versions.
+
+- **iOS TLS pinning for RSA keys** — the RSA-2048 header was wrong and RSA-3072 had none, so a
+  correctly pinned RSA host refused every connection; only the leaf was checked. *(done on
+  `release/v1.12.0`.)*
+- **Device tests that say why they failed** — the nightly `Device tests` workflow failed 19 of
+  19 runs with `unknown failure` for every group, because `scripts/run_device_groups.py`
+  dropped the `flutter test` output whenever it had no `[E]` line.
+- **Expose the kmpworkmanager 3.4.0 surface still missing in Dart** — see the list below.
+- **Android 16/17 and iOS 26** — Android 17's memory limiter can kill the process that hosts a
+  `DartWorker`'s Flutter engine, and Android 16 puts jobs that run beside a foreground service
+  under the job quota; neither is visible from Dart today. iOS 26's `BGContinuedProcessingTask`
+  fits user-started uploads and exports.
+- **kmpworkmanager 3.5.2** — many iOS chain and task reliability fixes, prepared on a branch
+  so it lands once 3.5.2 is published.
+- **Push the iOS graph-node stagger into the bridge.** `TaskGraph` adds a 1-second delay to
+  each node on iOS to work around BGTaskScheduler dropping back-to-back submissions
+  (`_iosNodeSubmissionStagger`). It is a platform detail sitting in Dart domain logic.
+
+Still open from earlier plans:
+- **A RAM instrument for the benchmark harness.** There is still no memory measurement, which
+  is why no memory claim is published.
+- **GitHub Actions has not run since 2026-11-26.** 1.11.0 and 1.11.1 were released without CI;
+  the cause is on the account, not in the workflows.
+
+Closed since the v1.7.0 plan was written:
+- `FileSystemWorker` completion events on Android (#62) — a 1.6.0 regression, fixed in 1.6.1.
+- Testing against the declared minimum Flutter — the floor is `>=3.47.0` and CI uses 3.47.5
+  from `.fvmrc`, so CI tests the floor's minor version.
+- The benchmark-harness audit (v1.6.x).
+
+---
+
+## ✅ Completed (v1.8.x – v1.11.x)
+- **v1.11.0 / v1.11.1:** iOS watchdog crash (`0x8BADF00D`) on a background launch before first
+  unlock (#102); minimum Flutter 3.47; `material_ui` import, back to 160/160 pub points.
+- **v1.10.x:** Android Dart-engine start-up timeout is a failure with retries, not a silent
+  cancellation (#95); foreground promotion shares the `maxConcurrentTasks` permit;
+  `RemoteTriggerRule.rejectUnsignedCommands`.
+- **v1.9.0:** remote-trigger signature v2 with timestamp and nonce; `maxConcurrentTasks`
+  actually enforced on both platforms (#84); prompt cancellation of `WebSocketWorker` and
+  `ParallelHttpUploadWorker` on Android.
+- **v1.8.x:** opt-in TLS certificate pinning and kmpworkmanager 3.5.0 (1.8.0); `onStopped`
+  hook for `DartWorker` cancellation (#75); built-in Kotlin support (#76); a `lib/` audit with
+  `moveToSharedStorage` path-traversal and iOS `existingPolicy` fixes (1.8.3).
 
 ---
 
@@ -66,23 +87,16 @@ Our mission is to provide the most robust, efficient, and secure background exec
     `KMPSchedulerBridge` rejects it first — see `kmp_341:` in `device_integration_test.dart`.
 
 ### Not yet exposed in Dart (follow-up)
-kmpworkmanager 3.4.0 shipped a WorkManager-parity API surface this plugin does not yet surface.
-Each is a full Dart → Android → iOS parity change with its own device coverage:
-- **Task tags + `cancelByTag(tag)` / `cancelByWorkerClass(name)`** — group cancellation by
-  business context (`cancelByTag("user-123")`) across mixed worker types. Not supported for
-  `TaskTrigger.Exact` on Android (AlarmManager is not tag-indexed).
-- **Per-task `deadlineMs`** — a task not started by its deadline is skipped rather than run with
-  stale data, and it finally gives `TaskTrigger.windowed`'s `latest` real teeth on iOS. Note the
-  Dart bridge would also need `ScheduleResult.DEADLINE_ALREADY_PASSED`, which the Android plugin
-  already forwards but `_parseScheduleResult` does not recognise (it logs and falls back to
-  `accepted`); the branch is unreachable today only because no deadline is ever set.
-- **Chain `InputMerger` (`mergeOutputFromPreviousStep`)** — a step opts in to receiving the
-  previous step's result data merged into its own input, removing the need for the
-  `{{taskId.outputKey}}` placeholder dance for whole-payload hand-off.
-- **`ExistingPolicy.UPDATE`** — change a periodic task's constraints/input without resetting its
-  interval timer.
-- **`kmpworker-http` HMAC request signing + token refresh on 401** — overlaps the v1.4.0 backlog
-  item on RemoteTrigger HMAC canonicalisation.
+kmpworkmanager 3.4.0 shipped a WorkManager-parity API surface. Status in this plugin:
+- **Task tags + `cancelByTag(tag)`** — available: the plugin keeps its own tag index
+  (`NativeWorkManager.cancelByTag`). `cancelByWorkerClass(name)` is not exposed yet.
+- **Per-task `deadlineMs`** — not exposed. Needs `ScheduleResult.deadlineAlreadyPassed`, which
+  the Android plugin already forwards but `_parseScheduleResult` does not recognise.
+- **Chain `mergeOutputFromPreviousStep`** — not exposed; `{{taskId.outputKey}}` placeholders
+  are the only hand-off today.
+- **`ExistingPolicy.UPDATE`** — not exposed.
+- **HMAC request signing + token refresh on 401** — available through the plugin's own
+  `RequestSigning` and `TokenRefreshConfig` on the HTTP workers.
 
 ---
 
@@ -185,7 +199,7 @@ What is worth holding this project to instead:
 
 | | Standard |
 | :--- | :--- |
-| **Claims** | Every quantitative claim in the docs is backed by a run in `benchmark/results/` with device, OS build and date attached — or it is not published. Nothing is asserted about another package that has not been measured here. |
+| **Claims** | Every quantitative claim in the docs is backed by a recorded run with device, OS build and date attached — or it is not published. Runs are kept in `benchmark/results/`, which is git-ignored, so they are not in this repository yet. Nothing is asserted about another package that has not been measured here. |
 | **Evidence** | A published measurement history across a real device matrix, growing over time. This is the one asset a competitor cannot fork along with the MIT source. |
 | **Correctness** | Every bug fix that crosses a platform bridge carries a device test that fails if the bridge stops forwarding — see the Issue #30 and Issue #26 rules in `CLAUDE.md`. |
 | **Honesty about limits** | Known-broken and unmeasured things are written down (see §5.2 of `doc/BEST_PRACTICES.md`), not omitted. |
