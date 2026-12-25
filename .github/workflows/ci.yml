@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, 'release/*']
   workflow_dispatch:
 
 # Cancel in-flight runs for the same branch on new pushes
