@@ -35,6 +35,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   builds without it.
 
 ### Changed
+- **kmpworkmanager 3.5.0 → 3.5.2** (3.5.1 was folded into 3.5.2). From its release notes, what
+  reaches this plugin: iOS chains are no longer lost while the queue is reordered, a timeout or
+  exception counts as a failed attempt instead of ending the chain, a chain running when the
+  app was killed continues at the next launch, and tasks no longer run early, twice or after a
+  cancel; on Android exact alarms survive a reboot and an app update, `maxRetries` also counts
+  exceptions, and a heavy task that used up Android 15's daily `dataSync` budget is stopped and
+  retried instead of crashing the app. Android apps need `compileSdk` 35 or later (this plugin
+  already required 36).
+- Android: input over WorkManager's 10 KB limit is written to `noBackupFilesDir` instead of
+  `cacheDir`. The system may empty the cache at any time, and since kmpworkmanager 3.5.2 a
+  missing input file fails the task instead of running it with no input. It also keeps that
+  input, which can hold tokens, out of backups.
 - `ScheduleResult` gains `deadlineAlreadyPassed` and `ExistingTaskPolicy` gains `update`. An
   exhaustive `switch` over either enum needs a new case. `DEADLINE_ALREADY_PASSED` from native
   used to be logged and read as `accepted`.

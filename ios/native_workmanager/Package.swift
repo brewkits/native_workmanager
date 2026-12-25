@@ -23,7 +23,7 @@ let package = Package(
         // No third-party dependencies. Uses Apple Archive for ZIP operations.
     ],
     targets: [
-        // KMPWorkManager (kmpworkmanager v3.5.0) as a REMOTE binary target.
+        // KMPWorkManager (kmpworkmanager v3.5.2) as a REMOTE binary target.
         //
         // Must be remote, not a local `path:`, for Swift Package Manager: on a
         // pub.dev install `.pubignore` strips `ios/Frameworks/`, and SPM has no
@@ -42,20 +42,17 @@ let package = Package(
         // release asset: it invalidates this checksum. Keep this URL and the
         // podspec's `prepare_command` URL pointing at the same asset.
         //
-        // RELEASE STEP (bumped to 3.5.0): built from the kmpworkmanager v3.5.0 TAG
-        // (not HEAD — a live-edited working copy of that repo was mid-flight while this was
-        // built; the tag is the only safe source), via
-        // `kmpworkmanager/scripts/build-xcframework.sh` run from a `git worktree` checked out
-        // at the tag. Attach the rebuilt KMPWorkManager.xcframework.zip to the v1.8.0 release.
-        // Until that asset exists, SwiftPM consumers resolving this manifest from the v1.8.0
-        // tag will fail artifact resolution — the git-tracked copy under ios/Frameworks/
-        // (already 3.5.0) only serves local/CI and CocoaPods builds. The zip must be the
-        // exact bytes this checksum was computed from; re-zipping produces a different
-        // checksum.
+        // RELEASE STEP (bumped to 3.5.2): build from the kmpworkmanager v3.5.2 TAG (not
+        // HEAD), via `kmpworkmanager/scripts/build-xcframework.sh` run from a `git worktree`
+        // checked out at the tag. Attach the zip to the v1.12.0 release, then replace the
+        // checksum below with `swift package compute-checksum KMPWorkManager.xcframework.zip`
+        // of those exact bytes. The placeholder below fails SwiftPM resolution on purpose,
+        // so this manifest cannot ship before the asset exists. Also copy the framework to
+        // ios/Frameworks/ (git-tracked copy for local/CI and CocoaPods builds).
         .binaryTarget(
             name: "KMPWorkManager",
-            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.8.0/KMPWorkManager.xcframework.zip",
-            checksum: "abbb862095ca0bea510cbd2878a83f4657d31186e8262f85c1b51cfda054440e"
+            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.12.0/KMPWorkManager.xcframework.zip",
+            checksum: "0000000000000000000000000000000000000000000000000000000000000000"
         ),
         // Issue #36: ObjC target that registers BGTask launch handlers in +load,
         // before the app finishes launching. Required because on the Flutter 3.38+

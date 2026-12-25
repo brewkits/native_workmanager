@@ -118,7 +118,15 @@ android {
         //     taskIds could hit this.
         //   * Both platforms' event-store low-disk guard returned a freshly minted event id
         //     after writing nothing — a silent data-loss path now surfaces as a failure.
-        api("dev.brewkits:kmpworkmanager:3.5.0")
+        // kmpworkmanager 3.5.2 (3.5.1 was folded into it): a whole-library review. For this
+        // plugin it means, among others: iOS chains no longer lost or stopped for good by one
+        // timeout, iOS tasks no longer run early, twice or after a cancel, exact alarms survive
+        // a reboot, maxRetries counts exceptions, a heavy task that used up Android 15's 6 h
+        // dataSync budget is retried instead of crashing, and large input stays out of
+        // cacheDir (a lost spill file now fails the task instead of running it with null
+        // input — which is why this plugin's own spill files moved too, see spillInputDir).
+        // It needs compileSdk 35+ (WorkManager 2.10); this module already uses 36.
+        api("dev.brewkits:kmpworkmanager:3.5.2")
 
         // androidx.startup — auto-initializes the plugin before Application.onCreate()
         // so DartWorker works out-of-the-box without a custom Application class.

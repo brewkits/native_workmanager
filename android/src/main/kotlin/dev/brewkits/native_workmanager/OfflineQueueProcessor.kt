@@ -73,7 +73,7 @@ class OfflineQueueProcessor(
         if (entry.workerConfig != null) {
             val payloadBytes = entry.workerConfig.toByteArray(Charsets.UTF_8)
             if (payloadBytes.size > 10 * 1024) {
-                val spillFile = java.io.File(context.cacheDir, "wm_spill_${entry.taskId}.json")
+                val spillFile = java.io.File(spillInputDir(context), "wm_spill_${entry.taskId}.json")
                 spillFile.writeText(entry.workerConfig, Charsets.UTF_8)
                 dataBuilder.putString("inputJsonFile", spillFile.absolutePath)
             } else {

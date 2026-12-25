@@ -788,7 +788,7 @@ internal fun NativeWorkmanagerPlugin.enqueueOneTimeWorkDirect(
         // The worker reads the file and deletes it after use.
         val payloadBytes = effectiveInputJson.toByteArray(Charsets.UTF_8)
         if (payloadBytes.size > 10 * 1024) {
-            val spillFile = java.io.File(context.cacheDir, "wm_spill_${taskId}.json")
+            val spillFile = java.io.File(spillInputDir(context), "wm_spill_${taskId}.json")
             spillFile.writeText(effectiveInputJson, Charsets.UTF_8)
             // Use the same key as kmpworkmanager (NativeTaskScheduler.KEY_INPUT_JSON_FILE)
             // so BaseKmpWorker.resolveInputJson() picks it up without any changes.
@@ -881,7 +881,7 @@ internal fun NativeWorkmanagerPlugin.enqueuePeriodicWorkDirect(
     if (effectiveInputJson != null) {
         val payloadBytes = effectiveInputJson.toByteArray(Charsets.UTF_8)
         if (payloadBytes.size > 10 * 1024) {
-            val spillFile = java.io.File(context.cacheDir, "wm_spill_${taskId}.json")
+            val spillFile = java.io.File(spillInputDir(context), "wm_spill_${taskId}.json")
             spillFile.writeText(effectiveInputJson, Charsets.UTF_8)
             dataBuilder.putString("inputJsonFile", spillFile.absolutePath)
         } else {
@@ -946,3 +946,12 @@ internal fun NativeWorkmanagerPlugin.enqueuePeriodicWorkDirect(
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(taskId, workPolicy, request)
     NativeLogger.d("✅ Periodic '$taskId' enqueued via direct WorkManager (delay=${delayMs}ms)")
 }
+
+/**
+ * Where input over WorkManager's 10 KB Data limit is written (`inputJsonFile`). Not cacheDir:
+ * the system may empty that at any time, and since kmpworkmanager 3.5.2 a missing spill file
+ * fails the task (it used to run with null input). noBackupFilesDir also keeps the payload,
+ * which can carry tokens, out of cloud backups.
+ */
+internal fun spillInputDir(context: android.content.Context): java.io.File =
+    java.io.File(context.noBackupFilesDir, "native_workmanager_input").apply { mkdirs() }
