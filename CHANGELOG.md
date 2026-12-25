@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **iOS TLS pinning refused every connection to a host with an RSA-2048 key** (since 1.8.0).
+  The SubjectPublicKeyInfo header for RSA-2048 was copied from kmpworkmanager 3.5.0, which
+  had it wrong (kmpworkmanager fixed it in 3.5.1), so a correctly pinned RSA-2048 host never
+  matched. It failed closed: nothing was wrongly accepted. RSA-3072 keys had no header at all
+  and were rejected too; they are supported now. Headers are chosen by the exact raw key size
+  and checked against openssl (`ios/Tests/TlsPinningTests.swift`, and
+  `test/unit/tls_pin_spki_header_test.dart` so CI on Linux catches a wrong header too).
+- **iOS TLS pinning now matches any certificate in the chain**, not only the leaf, as Android
+  (OkHttp) always did. Pinning the intermediate CA as the backup pin, as `CertificatePin`
+  recommends, works on iOS now. The chain is the one the system built, so a server cannot pass
+  by sending the pinned CA next to a leaf it did not sign. A mismatch now logs the computed
+  pins of the chain, so a rotated key can be added without redoing the handshake by hand.
+
 ## [1.11.1] - 2026-12-12
 
 Dart-only patch. Backwards compatible.
