@@ -441,8 +441,8 @@ await NativeWorkManager.enqueue(
 
 ## See Also
 
-- **[FileCompressionWorker](./FILE_COMPRESSION.md)** - Create ZIP archives
-- **[HttpDownloadWorker](./HTTP_DOWNLOAD.md)** - Download files before extraction
+- **[FileCompressionWorker](../API_REFERENCE.md)** - Create ZIP archives
+- **[HttpDownloadWorker](../API_REFERENCE.md)** - Download files before extraction
 - **[FileSystemWorker](./FILE_SYSTEM.md)** - Organize extracted files
 - **[Task Chains Guide](../use-cases/06-chain-processing.md)** - Build complete workflows
 

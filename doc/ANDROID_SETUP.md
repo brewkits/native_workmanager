@@ -126,7 +126,7 @@ Add to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.8.0
+  native_workmanager: ^1.12.0
 ```
 
 Run:
@@ -734,7 +734,7 @@ if (handler.scheduleResult == ScheduleResult.rejectedOsPolicy) {
 
 - [Getting Started Guide](GETTING_STARTED.md)
 - [API Reference](API_REFERENCE.md)
-- [iOS Setup Guide](IOS_SETUP.md)
+- [iOS Setup Guide](IOS_SETUP_GUIDE.md)
 - [Custom Native Workers](use-cases/07-custom-native-workers.md)
 
 ---

@@ -34,7 +34,7 @@ Or manually:
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.8.0
+  native_workmanager: ^1.12.0
 ```
 
 Then run:
@@ -293,7 +293,7 @@ constraints: Constraints(
 ),
 ```
 
-[See all constraints →](PLATFORM_CONSISTENCY.md#constraints)
+[See all constraints →](API_REFERENCE.md#constraints)
 
 ### Create Task Chains
 
@@ -334,7 +334,7 @@ DartWorker(callbackId: 'httpRequest')
 NativeWorker.httpRequest(url: '...') // 10x less memory!
 ```
 
-[See performance guide →](PERFORMANCE_GUIDE.md)
+[See performance guide →](BEST_PRACTICES.md)
 
 ### Explore Use Cases
 
@@ -447,7 +447,7 @@ You've learned how to:
 **What's Next?**
 - Read [use case examples](use-cases/) for real-world patterns
 - Learn [task chains](use-cases/06-chain-processing.md) for complex workflows
-- Review [production guide](PRODUCTION_GUIDE.md) before deploying
+- Review [best practices](BEST_PRACTICES.md) before deploying
 
 ---
 

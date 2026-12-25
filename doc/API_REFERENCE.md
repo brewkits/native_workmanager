@@ -1132,7 +1132,7 @@ See [ANDROID_SETUP.md](ANDROID_SETUP.md) for the full guidance.
 
 - [Getting Started Guide](GETTING_STARTED.md)
 - [Use Cases](use-cases/)
-- [Production Guide](PRODUCTION_GUIDE.md)
+- [Best Practices](BEST_PRACTICES.md)
 - [FAQ](FAQ.md)
 
 ---
