@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'battery_restriction.dart';
+import 'process_exit.dart';
 import 'constraints.dart';
 import 'events.dart';
 import 'native_work_manager.dart'
@@ -521,6 +522,19 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
       'filePath': path,
       if (mimeType != null) 'mimeType': mimeType,
     });
+  }
+
+  @override
+  Future<List<ProcessExitInfo>> recentProcessExits({int max = 10}) async {
+    final result = await methodChannel
+        .invokeMethod<List<Object?>>('recentProcessExits', {'max': max});
+    if (result == null) return const [];
+    return [
+      for (final item in result)
+        if (item is Map)
+          ProcessExitInfo.fromMap(
+              item.map((key, value) => MapEntry(key.toString(), value))),
+    ];
   }
 
   @override

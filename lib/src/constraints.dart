@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'foreground_notification_config.dart';
+import 'ios_continued_processing.dart';
 
 /// Backoff policy for retry behavior when task fails.
 ///
@@ -850,7 +851,15 @@ class Constraints {
     this.bgTaskType,
     this.foregroundServiceType,
     this.foregroundNotificationConfig,
+    this.iosContinuedProcessing,
   });
+
+  /// Run a one-time task as an iOS 26 continued processing task, with system
+  /// progress UI. See [IosContinuedProcessing] for when it applies. Ignored on
+  /// Android and on older iOS.
+  ///
+  /// Added in 1.12.0.
+  final IosContinuedProcessing? iosContinuedProcessing;
 
   /// Configuration for the Foreground Service notification (Android only).
   ///
@@ -1200,6 +1209,8 @@ class Constraints {
         'foregroundServiceType': foregroundServiceType?.name,
         if (foregroundNotificationConfig != null)
           'foregroundNotificationConfig': foregroundNotificationConfig!.toMap(),
+        if (iosContinuedProcessing != null)
+          'continuedProcessing': iosContinuedProcessing!.toMap(),
       };
 
   /// Create from map.
@@ -1255,6 +1266,10 @@ class Constraints {
             ? ForegroundNotificationConfig.fromMap(Map<String, dynamic>.from(
                 map['foregroundNotificationConfig'] as Map))
             : null,
+        iosContinuedProcessing: map['continuedProcessing'] != null
+            ? IosContinuedProcessing.fromMap(
+                Map<String, dynamic>.from(map['continuedProcessing'] as Map))
+            : null,
       );
 
   /// Create a copy with updated values.
@@ -1276,6 +1291,7 @@ class Constraints {
     BGTaskType? bgTaskType,
     ForegroundServiceType? foregroundServiceType,
     ForegroundNotificationConfig? foregroundNotificationConfig,
+    IosContinuedProcessing? iosContinuedProcessing,
   }) =>
       Constraints(
         requiresNetwork: requiresNetwork ?? this.requiresNetwork,
@@ -1301,6 +1317,8 @@ class Constraints {
             foregroundServiceType ?? this.foregroundServiceType,
         foregroundNotificationConfig:
             foregroundNotificationConfig ?? this.foregroundNotificationConfig,
+        iosContinuedProcessing:
+            iosContinuedProcessing ?? this.iosContinuedProcessing,
       );
 
   @override
@@ -1323,7 +1341,8 @@ class Constraints {
           setEquals(systemConstraints, other.systemConstraints) &&
           bgTaskType == other.bgTaskType &&
           foregroundServiceType == other.foregroundServiceType &&
-          foregroundNotificationConfig == other.foregroundNotificationConfig;
+          foregroundNotificationConfig == other.foregroundNotificationConfig &&
+          iosContinuedProcessing == other.iosContinuedProcessing;
 
   @override
   int get hashCode => Object.hash(
@@ -1343,6 +1362,7 @@ class Constraints {
         Object.hashAll(systemConstraints),
         bgTaskType,
         foregroundServiceType,
+        iosContinuedProcessing,
       );
 
   @override

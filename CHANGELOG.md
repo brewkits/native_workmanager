@@ -22,6 +22,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whatever its tag. Also on `IWorkManager`, `NativeWorkManagerClient` and `FakeWorkManager`
   (`cancelledWorkerClasses`).
 
+- **`NativeWorkManager.recentProcessExits()`** (Android 11+): why the app process ended
+  recently, from `ApplicationExitInfo`. `ProcessExitInfo.isMemoryLimiter` flags Android 17's
+  per-app memory limiter (reason 17 on 17 QPR2+, `other` with "MemoryLimiter" on 17.0/17.1),
+  which can end a `DartWorker`'s engine without any event reaching Dart. Empty on iOS.
+- **iOS 26 continued processing** (`Constraints.iosContinuedProcessing`): a one-time task the
+  user started can run as a `BGContinuedProcessingTask`, with system progress UI that the
+  worker's progress drives and a cancel button for the user. Falls back to the old in-process
+  path when iOS is older, the app is not in the foreground, or `Info.plist` lacks
+  `dev.brewkits.native_workmanager.continued.*` (`dart run native_workmanager:setup` adds it;
+  `--check` does not require it). Needs Xcode 26 to compile the iOS 26 part; older Xcode
+  builds without it.
+
 ### Changed
 - `ScheduleResult` gains `deadlineAlreadyPassed` and `ExistingTaskPolicy` gains `update`. An
   exhaustive `switch` over either enum needs a new case. `DEADLINE_ALREADY_PASSED` from native

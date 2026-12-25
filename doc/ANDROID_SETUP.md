@@ -716,6 +716,37 @@ time-sensitive work use `Constraints(requiresCharging: false)` and accept eventu
 Inactive apps get background-access buckets (Active → Working set → Frequent → Rare → Restricted).
 Use intervals ≥ 15 minutes and constrained tasks to stay in higher buckets.
 
+### Job quota beside a foreground service (Android 16+)
+
+From Android 16, WorkManager and JobScheduler jobs that run while the app also has a
+foreground service count against the app's job runtime quota, and so do jobs started while
+the app was visible that keep running after it is not. A long `isHeavyTask` or
+`foregroundNotificationConfig` task can therefore be stopped earlier than on Android 15. The
+plugin logs WorkManager's stop reason for every stopped worker
+(`stopReason=` in logcat). To test quota behaviour:
+
+```bash
+adb shell am compat enable OVERRIDE_QUOTA_ENFORCEMENT_TO_FGS_JOBS <your.package>
+adb shell am set-standby-bucket <your.package> rare
+```
+
+### Memory limiter (Android 17+)
+
+Android 17 kills an app that goes over a RAM budget set by the device's memory. A `DartWorker`
+starts a Flutter engine inside the app process, so it raises the app's memory use and is the
+usual victim; the task then never reports back. `NativeWorkManager.recentProcessExits()`
+(1.12.0) tells you afterwards:
+
+```dart
+final exits = await NativeWorkManager.recentProcessExits(max: 5);
+for (final e in exits.where((e) => e.isMemoryKill)) {
+  debugPrint('Killed for memory at ${e.timestamp} (rss ${e.rssKb} kB, ${e.reason})');
+}
+```
+
+If it shows up for background work, prefer native workers (no engine) for that job, or split
+it into smaller steps. `adb shell am memory-limiter status` shows the limiter's state.
+
 ### Exact Alarms (Android 12+)
 
 `TaskTrigger.exact()` requires `SCHEDULE_EXACT_ALARM` permission on Android 12+. WorkManager falls
