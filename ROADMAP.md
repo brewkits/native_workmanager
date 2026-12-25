@@ -18,7 +18,10 @@ Picked on 2026-12-25 from a review of this file against the code and the release
 - **Android 16/17 and iOS 26** — Android 17's memory limiter can kill the process that hosts a
   `DartWorker`'s Flutter engine, and Android 16 puts jobs that run beside a foreground service
   under the job quota; neither is visible from Dart today. iOS 26's `BGContinuedProcessingTask`
-  fits user-started uploads and exports.
+  fits user-started uploads and exports. *(done on `release/v1.12.0`: `recentProcessExits()`,
+  `Constraints.iosContinuedProcessing`, Android 16 quota notes in `doc/ANDROID_SETUP.md`.)*
+  Still open: `compileSdk 37` once AGP and Flutter support it, and a device run of continued
+  processing on iOS 26.
 - **kmpworkmanager 3.5.2** — many iOS chain and task reliability fixes, prepared on a branch
   so it lands once 3.5.2 is published.
 - **Push the iOS graph-node stagger into the bridge.** `TaskGraph` adds a 1-second delay to
