@@ -230,59 +230,113 @@ public func makeURLSession(pinningConfig: CertificatePinningConfig?, timeoutInte
     }
 }
 
-/// ASN.1 SubjectPublicKeyInfo headers, by key type.
+/// ASN.1 SubjectPublicKeyInfo headers, by key type, and the `sha256/…` pin built from them.
 ///
-/// `SecKeyCopyExternalRepresentation`/`SecTrustCopyKey` hand back the **raw key**, while a
-/// `sha256/…` pin — the form OkHttp, TrustKit, openssl and every pin-generating tool emit,
-/// and the same form this plugin's Android `HttpSecurityHelper.applyCertificatePinning`
-/// expects — is the hash of the **full SubjectPublicKeyInfo**, which prefixes the key with
-/// an AlgorithmIdentifier. Hashing the raw key (the previous implementation here) produces a
-/// digest that matches no pin any standard tool would generate: verified empirically against
-/// a real TLS handshake to www.example.com — the raw-key hash and the correct SPKI hash are
-/// different values, and only the SPKI one matches the known-good openssl-verified reference.
+/// `SecKeyCopyExternalRepresentation` hands back the **raw key**, while a `sha256/…` pin — the
+/// form OkHttp, TrustKit, openssl and every pin-generating tool emit, and the same form this
+/// plugin's Android `HttpSecurityHelper.applyCertificatePinning` expects — is the hash of the
+/// full SubjectPublicKeyInfo, which prefixes the key with an AlgorithmIdentifier.
 ///
-/// These exact bytes are transcribed from kmpworkmanager's own `TlsPinning.ios.kt`
-/// (`SPKI_HEADERS`), which verified them against openssl on a live server — not
-/// re-derived independently, to avoid introducing a transcription error into
-/// security-critical fixed bytes.
+/// Each header is the exact prefix `openssl pkey -pubout -outform DER` emits for that key type,
+/// and `TlsPinningTests` checks every one against an openssl-computed pin. Do not edit one by
+/// hand: up to 1.11.1 this file carried kmpworkmanager 3.5.0's wrong RSA-2048 header
+/// (`30 53 … 03 42 00`), so a correctly pinned RSA-2048 host refused every connection, and
+/// there was no RSA-3072 header at all. kmpworkmanager fixed the same bytes in 3.5.1.
 ///
-/// Covers RSA-2048/4096 and EC P-256/P-384, which cover TLS server certificates in practice.
-/// Anything else is rejected outright (`nil`), never waved through: a pinning check that
-/// silently accepts a key type it cannot verify is worse than no pinning, because the caller
-/// believes they are protected.
-private enum SpkiHeader {
-    static let rsa2048: [UInt8] = [
-        0x30, 0x53, 0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86,
-        0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00, 0x03, 0x42, 0x00,
-    ]
-    static let rsa4096: [UInt8] = [
-        0x30, 0x82, 0x02, 0x22, 0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48,
-        0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00, 0x03, 0x82,
-        0x02, 0x0F, 0x00,
-    ]
-    /// EC P-256 raw key (uncompressed point, prefixed 0x04) is exactly 65 bytes.
-    static let ecP256: [UInt8] = [
-        0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D,
-        0x02, 0x01, 0x06, 0x08, 0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01,
-        0x07, 0x03, 0x42, 0x00,
-    ]
-    /// EC P-384 raw key is exactly 97 bytes.
-    static let ecP384: [UInt8] = [
-        0x30, 0x76, 0x30, 0x10, 0x06, 0x07, 0x2A, 0x86, 0x48, 0xCE, 0x3D,
-        0x02, 0x01, 0x06, 0x05, 0x2B, 0x81, 0x04, 0x00, 0x22, 0x03, 0x62, 0x00,
-    ]
-}
+/// A header embeds the encoded key's length, so it is valid for one exact raw size only:
+/// 270 / 398 / 526 bytes for RSA with the public exponent 65537, 65 / 97 bytes for an
+/// uncompressed EC P-256 / P-384 point. Anything else has no pin (`nil`) and is rejected,
+/// never waved through: a pinning check that silently accepts a key type it cannot verify is
+/// worse than no pinning, because the caller believes they are protected.
+enum TlsPin {
+    private static let rsa2048Header = hex("30820122300d06092a864886f70d01010105000382010f00")
+    private static let rsa3072Header = hex("308201a2300d06092a864886f70d01010105000382018f00")
+    private static let rsa4096Header = hex("30820222300d06092a864886f70d01010105000382020f00")
+    private static let ecP256Header = hex("3059301306072a8648ce3d020106082a8648ce3d030107034200")
+    private static let ecP384Header = hex("3076301006072a8648ce3d020106052b81040022036200")
 
-/// RSA raw-key byte counts vary slightly (leading zero-byte for sign, etc.), so these are
-/// ranges rather than exact matches — the same ranges kmpworkmanager's `rsaHeaderFor` uses.
-/// EC keys are fixed-length and matched exactly in `spkiHeader(forRawKeyByteCount:)`.
-private func spkiHeader(forRawKeyByteCount count: Int) -> [UInt8]? {
-    switch count {
-    case 65: return SpkiHeader.ecP256
-    case 97: return SpkiHeader.ecP384
-    case 260...280: return SpkiHeader.rsa2048   // RSA-2048 (270 bytes as typically returned)
-    case 515...535: return SpkiHeader.rsa4096   // RSA-4096 (526 bytes as typically returned)
-    default: return nil
+    /// First byte of an uncompressed EC point; an RSA key is a DER SEQUENCE (0x30) instead.
+    private static let ecUncompressedPoint: UInt8 = 0x04
+
+    static func spkiHeader(forRawKey rawKey: Data) -> Data? {
+        if rawKey.first == ecUncompressedPoint {
+            switch rawKey.count {
+            case 65: return ecP256Header
+            case 97: return ecP384Header
+            default: return nil
+            }
+        }
+        switch rawKey.count {
+        case 270: return rsa2048Header
+        case 398: return rsa3072Header
+        case 526: return rsa4096Header
+        default: return nil
+        }
+    }
+
+    /// The `sha256/BASE64` pin for a raw public key, or `nil` for an unsupported key shape.
+    static func spkiPin(forRawKey rawKey: Data) -> String? {
+        guard let header = spkiHeader(forRawKey: rawKey) else { return nil }
+        var spki = header
+        spki.append(rawKey)
+        return "sha256/" + sha256(spki).base64EncodedString()
+    }
+
+    /// Pin of each certificate in the chain the system built from the leaf, leaf first;
+    /// `nil` where a certificate's key is unsupported.
+    ///
+    /// Every certificate counts, not only the leaf, so pinning an intermediate CA works as a
+    /// backup pin — the rule OkHttp's `CertificatePinner` applies on Android. The chain is the
+    /// path the system *built*, not the list the server sent, so a server cannot pass by
+    /// attaching the pinned intermediate next to a leaf that intermediate never signed.
+    static func chainPins(_ trust: SecTrust) -> [String?] {
+        var certificates: [SecCertificate] = []
+        if #available(iOS 15.0, *) {
+            certificates = (SecTrustCopyCertificateChain(trust) as? [SecCertificate]) ?? []
+        } else {
+            let count = SecTrustGetCertificateCount(trust)
+            for index in 0..<count {
+                if let certificate = SecTrustGetCertificateAtIndex(trust, index) {
+                    certificates.append(certificate)
+                }
+            }
+        }
+        return certificates.map { certificate in
+            guard let key = SecCertificateCopyKey(certificate),
+                  let raw = SecKeyCopyExternalRepresentation(key, nil) as Data? else {
+                return nil
+            }
+            return spkiPin(forRawKey: raw)
+        }
+    }
+
+    /// Constant-time string comparison, so pin matching leaks no timing signal.
+    static func timingSafeEqual(_ a: String, _ b: String) -> Bool {
+        let aBytes = Array(a.utf8)
+        let bBytes = Array(b.utf8)
+        guard aBytes.count == bBytes.count else { return false }
+        var diff: UInt8 = 0
+        for (x, y) in zip(aBytes, bBytes) { diff |= x ^ y }
+        return diff == 0
+    }
+
+    private static func sha256(_ data: Data) -> Data {
+        var hash = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
+        data.withUnsafeBytes {
+            _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &hash)
+        }
+        return Data(hash)
+    }
+
+    private static func hex(_ string: String) -> Data {
+        var data = Data(capacity: string.count / 2)
+        var index = string.startIndex
+        while index < string.endIndex {
+            let next = string.index(index, offsetBy: 2)
+            data.append(UInt8(string[index..<next], radix: 16)!)
+            index = next
+        }
+        return data
     }
 }
 
@@ -329,12 +383,12 @@ public class PinningDelegate: NSObject, URLSessionDelegate {
         // a pin into a way to accept an expired or untrusted certificate as long as the key
         // matches — and a peer implementation of this exact feature (kmpworkmanager's own
         // TlsPinning.ios.kt) independently hit real handshake failures from that pattern on
-        // its own test devices. Instead: only check whether the leaf's public key matches a
-        // configured pin, and tell the system to run its OWN validation (performDefaultHandling)
+        // its own test devices. Instead: only check whether a public key in the chain the system
+        // built (leaf or intermediate, see TlsPin.chainPins) matches a configured pin, and tell the system to run its OWN validation (performDefaultHandling)
         // either way. The pin becomes a strictly additional gate in front of normal validation,
         // and a bug in the key-matching code below cannot weaken it.
-        switch matchesPin(serverTrust: serverTrust, pins: pins) {
-        case .match, .notPinned:
+        switch matchesPin(serverTrust: serverTrust, pins: pins, host: host) {
+        case .match:
             completionHandler(.performDefaultHandling, nil)
         case .mismatch, .unsupportedKey:
             // Loud on purpose. A pinning rejection looks like a network outage from the app's
@@ -345,48 +399,25 @@ public class PinningDelegate: NSObject, URLSessionDelegate {
         }
     }
 
-    private enum PinMatch { case notPinned, match, mismatch, unsupportedKey }
+    private enum PinMatch { case match, mismatch, unsupportedKey }
 
-    private func matchesPin(serverTrust: SecTrust, pins: [String]) -> PinMatch {
-        // Use non-deprecated SecTrustCopyKey (iOS 14+), fall back to
-        // SecTrustCopyPublicKey (deprecated in iOS 15) — never force-unwrap.
-        let serverPublicKey: SecKey?
-        if #available(iOS 14.0, *) {
-            serverPublicKey = SecTrustCopyKey(serverTrust)
-        } else {
-            serverPublicKey = SecTrustCopyPublicKey(serverTrust)
+    private func matchesPin(serverTrust: SecTrust, pins: [String], host: String) -> PinMatch {
+        let chainPins = TlsPin.chainPins(serverTrust)
+        let matched = chainPins.contains { computed in
+            guard let computed else { return false }
+            return pins.contains { TlsPin.timingSafeEqual($0, computed) }
         }
+        if matched { return .match }
 
-        guard let publicKey = serverPublicKey,
-              let rawKeyData = SecKeyCopyExternalRepresentation(publicKey, nil) as Data? else {
-            return .unsupportedKey
-        }
+        // No match, and the leaf itself could not be hashed: say so, the fix is different.
+        if chainPins.first.flatMap({ $0 }) == nil { return .unsupportedKey }
 
-        guard let header = spkiHeader(forRawKeyByteCount: rawKeyData.count) else { return .unsupportedKey }
-
-        var spki = Data(header)
-        spki.append(rawKeyData)
-        let computed = "sha256/" + sha256(data: spki).base64EncodedString()
-
-        // Timing-safe comparison to avoid short-circuit string equality.
-        return pins.contains { timingSafeEqual($0, computed) } ? .match : .mismatch
-    }
-
-    /// Constant-time string comparison to prevent timing side-channel on cert pin matching.
-    private func timingSafeEqual(_ a: String, _ b: String) -> Bool {
-        let aBytes = Array(a.utf8)
-        let bBytes = Array(b.utf8)
-        guard aBytes.count == bBytes.count else { return false }
-        var diff: UInt8 = 0
-        for (x, y) in zip(aBytes, bBytes) { diff |= x ^ y }
-        return diff == 0
-    }
-
-    private func sha256(data: Data) -> Data {
-        var hash = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
-        data.withUnsafeBytes {
-            _ = CC_SHA256($0.baseAddress, CC_LONG(data.count), &hash)
-        }
-        return Data(hash)
+        // The computed pins are logged on mismatch and nowhere else. They are not secret (each
+        // is the hash of a public key the server just presented), and without them the only
+        // way to see why a pinned host stopped connecting is to redo the handshake with openssl.
+        NativeLogger.e("[NativeWorkManager] TLS pin mismatch for '\(host)': chain (leaf first) is " +
+            chainPins.map { $0 ?? "<unsupported key>" }.joined(separator: ", ") +
+            ". If the server key rotated, the first value is the one to add.")
+        return .mismatch
     }
 }
