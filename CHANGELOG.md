@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-26
+
+No behaviour changes.
+
+### Fixed
+- `bin/setup.dart` is formatted with `dart format` again, which restores the pub.dev static
+  analysis score (150 -> 160 points). The iOS framework is unchanged and is still downloaded
+  from the v1.12.0 release.
+
 ## [1.12.0] - 2026-12-26
 
 ### Added

@@ -52,7 +52,7 @@ jobs:
         run: dart pub get
 
       - name: Verify formatting (plugin)
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test bin
 
       - name: Verify formatting (gen)
         working-directory: native_workmanager_gen
