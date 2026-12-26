@@ -382,7 +382,10 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
 
             let workerConfig = args["workerConfig"] as? [String: Any] ?? [:]
         let triggerMap = args["trigger"] as? [String: Any]
-        let initialDelayMs = (triggerMap?["initialDelayMs"] as? Int) ?? 0
+        // A windowed trigger starts no earlier than `earliest` (an offset from now);
+        // `latest` is advisory on iOS.
+        let initialDelayMs = (triggerMap?["initialDelayMs"] as? Int)
+            ?? (triggerMap?["earliestMs"] as? Int) ?? 0
         let runImmediately = (triggerMap?["runImmediately"] as? Bool) ?? true
         let intervalMs = (triggerMap?["intervalMs"] as? Int) ?? 0
 

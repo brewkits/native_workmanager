@@ -15,13 +15,17 @@ import 'package:flutter/foundation.dart';
 /// - a one-time trigger with no initial delay;
 /// - the app is in the foreground at `enqueue()` (iOS refuses the request
 ///   otherwise);
-/// - `Info.plist` lists `dev.brewkits.native_workmanager.continued.*` in
+/// - `Info.plist` lists `$(PRODUCT_BUNDLE_IDENTIFIER).continued.*` in
 ///   `BGTaskSchedulerPermittedIdentifiers` (`dart run native_workmanager:setup`
 ///   adds it).
 ///
 /// iOS may still end the task early under resource pressure, and it ends the
 /// tasks that report little or no progress first. A cancel from the Live
-/// Activity arrives as a cancelled task.
+/// Activity cancels the task like `NativeWorkManager.cancel()`: the worker is
+/// stopped and the stored status becomes cancelled. Do not wait for a
+/// `TaskEvent`. iOS may also terminate a
+/// backgrounded app right after the task completes, so persist what you need
+/// inside the worker.
 ///
 /// Ignored on Android, where a foreground service
 /// (`Constraints.foregroundNotificationConfig`) is the equivalent.

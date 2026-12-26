@@ -44,7 +44,9 @@ extension NativeWorkmanagerPlugin {
                     self?.stateQueue.async(flags: .barrier) {
                         self?.activeTasks[taskId]?.cancel()
                         self?.workers[taskId]?.stop()
+                        self?.taskStates[taskId] = .cancelled
                     }
+                    self?.taskStore?.updateStatus(taskId: taskId, status: "cancelled")
                 }
                 self.replaceActiveTask(taskId: taskId, dartExecutionId: dartExecutionId) { [weak self] preMintedExecutionId in
                     guard let self else {

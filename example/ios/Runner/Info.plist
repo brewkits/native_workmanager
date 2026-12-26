@@ -85,6 +85,7 @@
 		<string>dev.brewkits.native_workmanager.refresh</string>
 		<string>kmp_chain_executor_task</string>
 		<string>demo-quick-sync</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).continued.*</string>
 	</array>
 	<!-- Network Access -->
 	<!-- SECURITY WARNING: NSAllowsArbitraryLoads is enabled for DEMO purposes only.
