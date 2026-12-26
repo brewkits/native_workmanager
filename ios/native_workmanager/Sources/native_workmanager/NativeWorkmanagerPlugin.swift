@@ -257,6 +257,7 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
         case "cancel":                  handleCancel(call: call, result: result)
         case "cancelAll":               handleCancelAll(result: result)
         case "cancelByTag":             handleCancelByTag(call: call, result: result)
+        case "cancelByWorkerClass":     handleCancelByWorkerClass(call: call, result: result)
         case "getTasksByTag":           handleGetTasksByTag(call: call, result: result)
         case "getAllTags":              handleGetAllTags(result: result)
         case "getTaskStatus":           handleGetTaskStatus(call: call, result: result)
@@ -284,6 +285,10 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
             ])
         case "openBatteryOptimizationSettings":
             result(false)
+        // Android's ApplicationExitInfo history has no iOS equivalent an app can read
+        // (MetricKit reports arrive later, by delivery, not on request), so the list is empty.
+        case "recentProcessExits":
+            result([])
         case "requestDisableBatteryOptimization":
             result("notSupported")
         case "debugBGTaskRegistration": // issue_36 regression probe (iOS-only, debug/testing)
@@ -336,6 +341,18 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
         }
 
         let tag = args["tag"] as? String
+
+        // Per-task deadline (1.12.0). Dart sends it only with a one-time trigger and only
+        // while it is still in the future; checked again here so a slow channel hop cannot
+        // schedule a task that is already late. Enforced at run time by executeWorkerSync.
+        let deadline: Date? = (args["deadlineMs"] as? NSNumber).map {
+            Date(timeIntervalSince1970: $0.doubleValue / 1000.0)
+        }
+        if let deadline, deadline <= Date() {
+            result("DEADLINE_ALREADY_PASSED")
+            return
+        }
+
         stateQueue.sync(flags: .barrier) {
             self.taskStates[taskId] = .pending
             if let t = tag { self.taskTags[taskId] = t }
@@ -365,7 +382,10 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
 
             let workerConfig = args["workerConfig"] as? [String: Any] ?? [:]
         let triggerMap = args["trigger"] as? [String: Any]
-        let initialDelayMs = (triggerMap?["initialDelayMs"] as? Int) ?? 0
+        // A windowed trigger starts no earlier than `earliest` (an offset from now);
+        // `latest` is advisory on iOS.
+        let initialDelayMs = (triggerMap?["initialDelayMs"] as? Int)
+            ?? (triggerMap?["earliestMs"] as? Int) ?? 0
         let runImmediately = (triggerMap?["runImmediately"] as? Bool) ?? true
         let intervalMs = (triggerMap?["intervalMs"] as? Int) ?? 0
 
@@ -400,27 +420,42 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
 
             let identifier = isHeavyTask ? BGTaskSchedulerManager.defaultTaskIdentifier : BGTaskSchedulerManager.refreshTaskIdentifier
 
-            BGTaskSchedulerManager.shared.scheduleTask(
-                identifier: identifier,
-                taskId: taskId,
-                workerClassName: workerClassName,
-                workerConfig: workerConfig,
-                earliestBeginDate: earliestBeginDate,
-                requiresNetwork: requiresNetwork,
-                requiresExternalPower: requiresExternalPower,
-                isHeavyTask: isHeavyTask,
-                qos: qos
-            )
+            let schedule: (Date) -> Void = { beginDate in
+                BGTaskSchedulerManager.shared.scheduleTask(
+                    identifier: identifier,
+                    taskId: taskId,
+                    workerClassName: workerClassName,
+                    workerConfig: workerConfig,
+                    earliestBeginDate: beginDate,
+                    requiresNetwork: requiresNetwork,
+                    requiresExternalPower: requiresExternalPower,
+                    isHeavyTask: isHeavyTask,
+                    qos: qos
+                )
 
-            // Track periodic tasks in activeTasks so cancel() works.
-            // The Task body is intentionally empty — it completes immediately.
-            // Its presence in the dict is the only requirement: handleCancel reads
-            // activeTasks to decide whether to call BGTaskSchedulerManager.cancelTask().
-            stateQueue.sync(flags: .barrier) {
-                self.activeTasks[taskId] = Task { }
+                // Track periodic tasks in activeTasks so cancel() works.
+                // The Task body is intentionally empty — it completes immediately.
+                // Its presence in the dict is the only requirement: handleCancel reads
+                // activeTasks to decide whether to call BGTaskSchedulerManager.cancelTask().
+                self.stateQueue.sync(flags: .barrier) {
+                    self.activeTasks[taskId] = Task { }
+                }
+
+                result("ACCEPTED")
             }
 
-            result("ACCEPTED")
+            // ExistingTaskPolicy.update (1.12.0): a task that is already waiting keeps the
+            // next-run time of the request already submitted, so changing its input or
+            // constraints does not push the run back. Anything else schedules as before.
+            let existingPolicy = (args["existingPolicy"] as? String)?.lowercased() ?? "replace"
+            if existingPolicy == "update", BGTaskSchedulerManager.shared.hasPendingTask(taskId: taskId) {
+                BGTaskSchedulerManager.shared.pendingEarliestBeginDate(identifier: identifier) { pending in
+                    let keep = pending.flatMap { $0 > Date() ? $0 : nil }
+                    DispatchQueue.main.async { schedule(keep ?? earliestBeginDate) }
+                }
+            } else {
+                schedule(earliestBeginDate)
+            }
             return
         }
 
@@ -440,6 +475,24 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
         // request, matching WorkManager's ExistingWorkPolicy.KEEP on Android, which also
         // always reports the enqueue as accepted regardless of whether it was a no-op.
         let existingPolicyStr = (args["existingPolicy"] as? String)?.lowercased() ?? "replace"
+
+        // iOS 26 continued processing (Constraints.iosContinuedProcessing), 1.12.0: only for a
+        // task that should start now, and not when `keep` would ignore this request anyway.
+        let keepsRunningTask = existingPolicyStr == "keep" && stateQueue.sync { activeTasks[taskId] != nil }
+        if initialDelayMs == 0, !keepsRunningTask,
+           startAsContinuedProcessingIfRequested(
+               taskId: taskId,
+               workerClassName: workerClassName,
+               workerConfig: workerConfig,
+               constraintsMap: directConstraintsMap,
+               qos: directQos,
+               retryConfig: directRetryConfig,
+               deadline: deadline
+           ) {
+            result("ACCEPTED")
+            return
+        }
+
         var skippedForKeep = false
         // Minted here (not lazily inside executeDartWorkerViaMethodChannel) only for
         // DartCallbackWorker — see replaceActiveTask's doc comment. Any other worker
@@ -464,7 +517,8 @@ public class NativeWorkmanagerPlugin: NSObject, FlutterPlugin {
                 workerConfig: workerConfig,
                 qos: directQos,
                 retryConfig: directRetryConfig,
-                preMintedExecutionId: preMintedExecutionId
+                preMintedExecutionId: preMintedExecutionId,
+                deadline: deadline
             )
         }
         if skippedForKeep {

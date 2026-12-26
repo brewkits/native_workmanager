@@ -1,30 +1,34 @@
 # Documentation
 
-native_workmanager v1.2.7 documentation index.
+Documentation index for native_workmanager. The current version is in
+[`pubspec.yaml`](../pubspec.yaml) and [CHANGELOG.md](../CHANGELOG.md).
 
 ## Getting Started
 
 | File | Description |
 |------|-------------|
-| [GETTING_STARTED.md](GETTING_STARTED.md) | 3-minute quick start with copy-paste examples |
-| [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) | Migrate from `workmanager` step-by-step |
+| [GETTING_STARTED.md](GETTING_STARTED.md) | Quick start with copy-paste examples |
+| [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) | Migrate from `workmanager` step by step |
+| [MIGRATION_TOOL_README.md](MIGRATION_TOOL_README.md) | `dart run native_workmanager:migrate` analyzer |
 
 ## Platform Guides
 
 | File | Description |
 |------|-------------|
-| [ANDROID_SETUP.md](ANDROID_SETUP.md) | Android minSdk 26+, ProGuard, permissions |
+| [ANDROID_SETUP.md](ANDROID_SETUP.md) | Android minSdk 26+, ProGuard, permissions, foreground services |
+| [IOS_SETUP_GUIDE.md](IOS_SETUP_GUIDE.md) | iOS setup, `Info.plist`, BGTaskScheduler identifiers |
 | [IOS_BACKGROUND_LIMITS.md](IOS_BACKGROUND_LIMITS.md) | iOS 30-second rule, BGTaskScheduler, periodic limitations |
-| [PLATFORM_CONSISTENCY.md](PLATFORM_CONSISTENCY.md) | Cross-platform behavior differences and guarantees |
 
 ## API & Technical Reference
 
 | File | Description |
 |------|-------------|
-| [API_REFERENCE.md](API_REFERENCE.md) | Complete API documentation for all public types |
-| [EXTENSIBILITY.md](EXTENSIBILITY.md) | Writing custom Kotlin/Swift workers |
-| [SECURITY.md](SECURITY.md) | Security policy, path traversal, URL validation |
-| [PRODUCTION_GUIDE.md](PRODUCTION_GUIDE.md) | Production checklist, monitoring, reliability |
+| [API_REFERENCE.md](API_REFERENCE.md) | API documentation for all public types |
+| [BEST_PRACTICES.md](BEST_PRACTICES.md) | Production checklist, reliability, what is and is not measured |
+| [CONCURRENCY.md](CONCURRENCY.md) | `maxConcurrentTasks`, chains and parallel work |
+| [REMOTE_TRIGGER_SIGNING.md](REMOTE_TRIGGER_SIGNING.md) | Signing FCM/APNs remote-trigger pushes (v2) |
+| [SECURITY.md](SECURITY.md) | Path traversal, URL validation |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common problems by symptom |
 | [FAQ.md](FAQ.md) | Frequently asked questions |
 
 ## Use Cases
@@ -57,17 +61,16 @@ native_workmanager v1.2.7 documentation index.
 | [integrations/hive.md](integrations/hive.md) | Hive database background operations |
 | [integrations/sentry.md](integrations/sentry.md) | Error tracking for background tasks |
 
-## Technical Analysis
+## Research notes
 
 | File | Description |
 |------|-------------|
-| [BUG_FIX_VERIFICATION.md](BUG_FIX_VERIFICATION.md) | WorkManager 2.10.0+ bug root cause & verification (v1.0.4) |
+| [research/ISSUE_84_CONCURRENCY.md](research/ISSUE_84_CONCURRENCY.md) | How `maxConcurrentTasks` is enforced (#84) |
 
 ## Quick Navigation
 
 - **[../README.md](../README.md)** — Package overview and feature table
+- **[../ROADMAP.md](../ROADMAP.md)** — What is planned, done and deliberately deferred
 - **[../CHANGELOG.md](../CHANGELOG.md)** — Version history
 - **[../CONTRIBUTING.md](../CONTRIBUTING.md)** — Contributing guidelines
 - **[../example/](../example/)** — Working example app
-
-Last updated: 2026-05-08 (v1.2.7)

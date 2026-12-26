@@ -13,6 +13,7 @@ import 'enqueue_request.dart';
 import 'events.dart';
 import 'observability.dart';
 import 'platform_interface.dart';
+import 'process_exit.dart';
 import 'remote_trigger.dart';
 import 'middleware.dart';
 import 'task_chain.dart';
@@ -964,11 +965,26 @@ class NativeWorkManager {
   /// **[existingPolicy]** *(optional)* - Handle duplicate task IDs (default: replace).
   /// - `ExistingTaskPolicy.replace` - Cancel old, schedule new
   /// - `ExistingTaskPolicy.keep` - Keep old, ignore new
+  /// - `ExistingTaskPolicy.update` - Periodic: new input and constraints, same
+  ///   schedule. One-time: same as replace
   ///
   /// **[tag]** *(optional)* - Group related tasks for bulk operations.
   /// - Must not be empty string (use null if no tag)
   /// - Use with [cancelByTag] and [getTasksByTag]
   /// - Multiple tasks can share the same tag
+  ///
+  /// **[deadline]** *(optional, one-time tasks only)* - Latest time the task may
+  /// start. A task that has not started by then is skipped instead of run, so a
+  /// run the OS delayed for hours cannot act on stale data.
+  /// - Already passed at `enqueue()`: nothing is scheduled and the result is
+  ///   [ScheduleResult.deadlineAlreadyPassed].
+  /// - Passes while the task waits (delay, constraints, a busy
+  ///   `maxConcurrentTasks` slot): the task is skipped and emits a failed
+  ///   [TaskEvent] with [TaskEvent.isDeadlineExceeded] set. It is not retried.
+  /// - A retry that starts after the deadline is skipped the same way.
+  /// - Throws [ArgumentError] with any trigger other than
+  ///   [TaskTrigger.oneTime]: a periodic task would be skipped forever, and an
+  ///   exact alarm is not deferred in the first place.
   ///
   /// ## Platform Considerations
   ///
@@ -1020,6 +1036,7 @@ class NativeWorkManager {
     Constraints constraints = const Constraints(),
     ExistingTaskPolicy existingPolicy = ExistingTaskPolicy.replace,
     String? tag,
+    DateTime? deadline,
   }) async {
     _checkInitialized();
 
@@ -1074,6 +1091,26 @@ class NativeWorkManager {
       );
     }
 
+    if (deadline != null) {
+      if (trigger is! OneTimeTrigger) {
+        throw ArgumentError.value(
+          deadline,
+          'deadline',
+          'is only supported with TaskTrigger.oneTime(). A periodic task would '
+              'be skipped on every run after it, and an exact alarm is not '
+              'deferred by the OS in the first place.',
+        );
+      }
+      if (!deadline.isAfter(DateTime.now())) {
+        // Nothing is scheduled: running a task whose deadline has already
+        // passed is exactly what the deadline is there to prevent.
+        return TaskHandler(
+          taskId: taskId,
+          scheduleResult: ScheduleResult.deadlineAlreadyPassed,
+        );
+      }
+    }
+
     // Validate DartWorker registration and prepare worker data
     final (workerToEnqueue, resolvedConstraints) =
         resolveWorkerForWire(worker, constraints);
@@ -1086,6 +1123,7 @@ class NativeWorkManager {
       constraints: finalConstraints,
       existingPolicy: existingPolicy,
       tag: tag,
+      deadline: deadline,
     );
 
     return TaskHandler(
@@ -1173,6 +1211,34 @@ class NativeWorkManager {
     }
 
     return NativeWorkManagerPlatform.instance.cancelByTag(tag: tag);
+  }
+
+  /// Cancel every task whose worker class is [workerClassName], whatever its
+  /// tag or task ID.
+  ///
+  /// The name is [Worker.workerClassName] of the worker the task was enqueued
+  /// with: for example `'HttpDownloadWorker'`, the class name given to
+  /// [NativeWorker.custom], or `'DartCallbackWorker'` for every [DartWorker].
+  ///
+  /// ```dart
+  /// // The user signed out: stop every pending upload, whoever scheduled it.
+  /// await NativeWorkManager.cancelByWorkerClass('HttpUploadWorker');
+  /// ```
+  ///
+  /// Like [cancelByTag], it covers standalone tasks the plugin knows about
+  /// from its task store; a task already running is asked to stop, and may
+  /// finish first. Does nothing when no task matches.
+  ///
+  /// Added in 1.12.0.
+  static Future<void> cancelByWorkerClass(String workerClassName) async {
+    _checkInitialized();
+
+    if (workerClassName.trim().isEmpty) {
+      throw ArgumentError('workerClassName cannot be empty');
+    }
+
+    return NativeWorkManagerPlatform.instance
+        .cancelByWorkerClass(workerClassName: workerClassName);
   }
 
   /// Get all tasks with a specific tag.
@@ -1711,6 +1777,30 @@ class NativeWorkManager {
   /// budget and there is no exemption to request.
   static Future<BatteryRestrictionReport> batteryRestriction() {
     return NativeWorkManagerPlatform.instance.batteryRestriction();
+  }
+
+  /// Why the app's process ended recently, newest first (Android 11+).
+  ///
+  /// Use it when a background task never reported back: the OS may have killed
+  /// the process it ran in. A `DartWorker` runs a Flutter engine in that
+  /// process, so it is the usual victim when memory runs short, and Android 17
+  /// adds a memory limiter that kills an app over its RAM budget
+  /// ([ProcessExitInfo.isMemoryLimiter]).
+  ///
+  /// ```dart
+  /// final exits = await NativeWorkManager.recentProcessExits(max: 5);
+  /// if (exits.any((e) => e.isMemoryKill)) {
+  ///   // Prefer native workers over DartWorker for this job, or split it up.
+  /// }
+  /// ```
+  ///
+  /// Returns at most [max] entries (1 to 50). Empty on iOS, on Android 10 and
+  /// older, and when the history cannot be read. Does not require [initialize].
+  ///
+  /// Added in 1.12.0.
+  static Future<List<ProcessExitInfo>> recentProcessExits({int max = 10}) {
+    return NativeWorkManagerPlatform.instance
+        .recentProcessExits(max: max.clamp(1, 50));
   }
 
   /// Opens the system battery-optimization settings screen (Android).

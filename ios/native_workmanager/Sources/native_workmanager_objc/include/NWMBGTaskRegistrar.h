@@ -62,6 +62,16 @@ typedef void (^NWMBGTaskHandler)(BGTask *task);
 /// any tasks buffered before the handler was attached.
 + (void)setTaskHandler:(NWMBGTaskHandler)handler forIdentifier:(NSString *)identifier;
 
+/// Registers a handler for an identifier that is only known at run time, such as a
+/// `BGContinuedProcessingTaskRequest` identifier (iOS 26), which may be registered after
+/// launch. `wildcard` is the `Info.plist` entry that permits it, e.g.
+/// `<bundle id>.continued.*`; `identifier` must start with the part before
+/// the `*`. Registering the same identifier again only replaces its handler. Returns NO, and
+/// logs why, instead of throwing when BGTaskScheduler refuses.
++ (BOOL)registerDynamicIdentifier:(NSString *)identifier
+                permittedWildcard:(NSString *)wildcard
+                          handler:(NWMBGTaskHandler)handler;
+
 /// Diagnostic snapshot for the `debugBGTaskRegistration` method-channel call
 /// and the issue_36 device regression test.
 /// Keys: identifier → @{ @"registered": NSNumber(bool),

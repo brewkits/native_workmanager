@@ -424,9 +424,27 @@ extension NativeWorkmanagerPlugin {
         workerConfig: [String: Any],
         qos: String = "background",
         retryConfig: RetryConfig = .noRetry,
-        preMintedExecutionId: String? = nil
+        preMintedExecutionId: String? = nil,
+        deadline: Date? = nil
     ) async -> WorkerResult {
         let workerStartTime = Date()
+
+        // Per-task deadline (1.12.0): a task that has not started by then is skipped and
+        // reported as a failure without retry. Checked here, before the "started" event, and
+        // again once an execution slot is free, since waiting for one can pass the deadline.
+        // The message prefix must match TaskEvent.deadlineExceededMessage on the Dart side.
+        func deadlineMissed() -> WorkerResult? {
+            guard let deadline else { return nil }
+            let lateMs = Int64(Date().timeIntervalSince(deadline) * 1000)
+            guard lateMs > 0 else { return nil }
+            return .failure(message: "Deadline exceeded by \(lateMs)ms — task skipped", shouldRetry: false)
+        }
+        if let missed = deadlineMissed() {
+            NativeLogger.d("Task '\(taskId)': \(missed.message ?? "deadline exceeded")")
+            emitTaskEvent(taskId: taskId, success: false, message: missed.message)
+            return missed
+        }
+
         emitTaskStarted(taskId: taskId, workerType: workerClassName)
 
         let totalAttempts = 1 + max(0, retryConfig.maxRetries)
@@ -441,6 +459,11 @@ extension NativeWorkmanagerPlugin {
                 try await concurrencyLimiter.acquire()
             } catch {
                 return .failure(message: "Cancelled while waiting for execution slot")
+            }
+            if let missed = deadlineMissed() {
+                await concurrencyLimiter.release()
+                lastResult = missed
+                break
             }
             // preMintedExecutionId (see replaceActiveTask) names ONE specific
             // execution — the one that atomically replaced whatever was

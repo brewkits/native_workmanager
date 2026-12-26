@@ -260,6 +260,7 @@ class NativeWorkmanagerPlugin : FlutterPlugin, MethodCallHandler,
                 "cancel" -> handleCancel(call, safeResult)
                 "cancelAll" -> handleCancelAll(safeResult)
                 "cancelByTag" -> handleCancelByTag(call, safeResult)
+                "cancelByWorkerClass" -> handleCancelByWorkerClass(call, safeResult)
                 "getTasksByTag" -> handleGetTasksByTag(call, safeResult)
                 "getAllTags" -> handleGetAllTags(safeResult)
                 "enqueueChain" -> handleEnqueueChain(call, safeResult)
@@ -271,6 +272,7 @@ class NativeWorkmanagerPlugin : FlutterPlugin, MethodCallHandler,
                 "getServerFilename" -> handleGetServerFilename(call, safeResult)
                 "openFile" -> handleOpenFile(call, safeResult)
                 "batteryRestriction" -> handleBatteryRestriction(safeResult)
+                "recentProcessExits" -> handleRecentProcessExits(call, safeResult)
                 "openBatteryOptimizationSettings" ->
                     handleOpenBatteryOptimizationSettings(safeResult)
                 "requestDisableBatteryOptimization" ->

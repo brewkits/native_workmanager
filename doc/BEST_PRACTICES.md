@@ -299,7 +299,7 @@ That was the wrong thing to ship, for two reasons:
 2. **Competitor numbers were asserted, not run.** Publishing an unmeasured figure for
    someone else's package is worse than publishing none.
 
-`benchmark/README.md` states the standard this project holds itself to: a performance claim
+The benchmark notes state the standard this project holds itself to: a performance claim
 is credible only when the methodology is transparent, anyone can reproduce it, and the
 community can verify it independently. The harness exists
 (`example/integration_test/firebase_benchmark_test.dart` plus
@@ -307,12 +307,11 @@ community can verify it independently. The harness exists
 across a published device matrix yet.
 
 Until it has, this table stays empty rather than carrying numbers that would not survive
-being checked. Results are published under `benchmark/results/` with the device, OS build,
-and date attached.
+being checked. Runs are recorded under `benchmark/results/` with the device, OS build and date
+attached. That folder is git-ignored, so the runs are not part of this repository or the
+pub.dev package yet.
 
-The first recorded run —
-[`benchmark/results/2026-09-06-ios-simulator/`](../benchmark/results/2026-09-06-ios-simulator/README.md)
-— is a simulator run, and it is the clearest argument for having removed the old numbers:
+The first recorded run (`benchmark/results/2026-09-06-ios-simulator/`) is a simulator run, and it is the clearest argument for having removed the old numbers:
 against a published claim of `< 50 ms` task startup, the project's own harness reports
 **698 ms** and **794 ms**. It also shows the Dart-worker path reporting *faster* than the
 native path, which is almost certainly a measurement artefact — and therefore something to

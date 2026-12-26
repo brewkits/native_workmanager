@@ -5,6 +5,87 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.12.0] - 2026-12-26
+
+### Added
+- **Per-task `deadline`** on `NativeWorkManager.enqueue()` (one-time tasks). A task that has
+  not started by then is skipped instead of run late: it emits a failed `TaskEvent` with
+  `isDeadlineExceeded == true` (message starts with `TaskEvent.deadlineExceededMessage`) and is
+  not retried. A deadline already passed at `enqueue()` schedules nothing and returns
+  `ScheduleResult.deadlineAlreadyPassed`. Enforced by the plugin on both platforms, before and
+  after waiting for a `maxConcurrentTasks` slot. Using it with any other trigger throws
+  `ArgumentError`.
+- **`ExistingTaskPolicy.update`**: changes a periodic task's input and constraints without
+  restarting its schedule (Android `ExistingPeriodicWorkPolicy.UPDATE`; iOS keeps the pending
+  request's `earliestBeginDate`). For a one-time task it behaves like `replace`.
+- **`NativeWorkManager.cancelByWorkerClass(name)`**: cancels every task of one worker class,
+  whatever its tag. Also on `IWorkManager`, `NativeWorkManagerClient` and `FakeWorkManager`
+  (`cancelledWorkerClasses`).
+
+- **`NativeWorkManager.recentProcessExits()`** (Android 11+): why the app process ended
+  recently, from `ApplicationExitInfo`. `ProcessExitInfo.isMemoryLimiter` flags Android 17's
+  per-app memory limiter (reason 17 on 17 QPR2+, `other` with "MemoryLimiter" on 17.0/17.1),
+  which can end a `DartWorker`'s engine without any event reaching Dart. Empty on iOS.
+- **iOS 26 continued processing** (`Constraints.iosContinuedProcessing`): a one-time task the
+  user started can run as a `BGContinuedProcessingTask`, with system progress UI that the
+  worker's progress drives and a cancel button for the user. Falls back to the old in-process
+  path when iOS is older, the app is not in the foreground, or `Info.plist` lacks
+  `$(PRODUCT_BUNDLE_IDENTIFIER).continued.*` (`dart run native_workmanager:setup` adds it;
+  `--check` does not require it). Needs Xcode 26 to compile the iOS 26 part; older Xcode
+  builds without it.
+
+### Changed
+- **kmpworkmanager 3.5.0 → 3.5.2** (3.5.1 was folded into 3.5.2), on Android and
+  iOS. The iOS framework is rebuilt from the v3.5.2 tag and attached to this release. From its
+  release notes, what
+  reaches this plugin: iOS chains are no longer lost while the queue is reordered, a timeout or
+  exception counts as a failed attempt instead of ending the chain, a chain running when the
+  app was killed continues at the next launch, and tasks no longer run early, twice or after a
+  cancel; on Android exact alarms survive a reboot and an app update, `maxRetries` also counts
+  exceptions, and a heavy task that used up Android 15's daily `dataSync` budget is stopped and
+  retried instead of crashing the app. Android apps need `compileSdk` 35 or later (this plugin
+  already required 36).
+- Android: input over WorkManager's 10 KB limit is written to `noBackupFilesDir` instead of
+  `cacheDir`. The system may empty the cache at any time, and since kmpworkmanager 3.5.2 a
+  missing input file fails the task instead of running it with no input. It also keeps that
+  input, which can hold tokens, out of backups.
+- `ScheduleResult` gains `deadlineAlreadyPassed` and `ExistingTaskPolicy` gains `update`. An
+  exhaustive `switch` over either enum needs a new case. `DEADLINE_ALREADY_PASSED` from native
+  used to be logged and read as `accepted`.
+- `NativeWorkManagerPlatform.enqueue()` and `IWorkManager.enqueue()` take `DateTime? deadline`,
+  and `IWorkManager` has `cancelByWorkerClass`. Your own implementations of either need the
+  new parameter and method.
+
+### Fixed
+- **`TaskTrigger.windowed` now honours its window.** `earliest` and `latest` are offsets from
+  now, but Android passed them to kmpworkmanager as epoch times, so every window counted as
+  already over: nothing was scheduled, although `enqueue()` reported `accepted`. On Android a
+  task that has not started by `latest` is now skipped with a failed "Deadline exceeded"
+  event. iOS ignored `earliest` and ran the task immediately; it now waits for it. On iOS
+  `latest` is still advisory.
+- **iOS TLS pinning refused every connection to a host with an RSA-2048 key** (since 1.8.0).
+  The SubjectPublicKeyInfo header for RSA-2048 was copied from kmpworkmanager 3.5.0, which
+  had it wrong (kmpworkmanager fixed it in 3.5.1), so a correctly pinned RSA-2048 host never
+  matched. It failed closed: nothing was wrongly accepted. RSA-3072 keys had no header at all
+  and were rejected too; they are supported now. Headers are chosen by the exact raw key size
+  and checked against openssl (`ios/Tests/TlsPinningTests.swift`, and
+  `test/unit/tls_pin_spki_header_test.dart` so CI on Linux catches a wrong header too).
+- **iOS TLS pinning now matches any certificate in the chain**, not only the leaf, as Android
+  (OkHttp) always did. Pinning the intermediate CA as the backup pin, as `CertificatePin`
+  recommends, works on iOS now. The chain is the one the system built, so a server cannot pass
+  by sending the pinned CA next to a leaf it did not sign. A mismatch now logs the computed
+  pins of the chain, so a rotated key can be added without redoing the handshake by hand.
+
+### Internal
+- Device-test runner (`scripts/run_device_groups.py`) keeps every group's full `flutter test`
+  output, prints the end of it when a group failed without a test result, and stops after the
+  first group when no test could start (build, install or launch problem). The nightly job
+  had reported `unknown failure` for every group in all 19 runs since it was added, with no
+  way to see why. Logs are uploaded as a workflow artifact. `CI` now also runs for
+  `release/*` branches.
+
 ## [1.11.1] - 2026-12-12
 
 Dart-only patch. Backwards compatible.

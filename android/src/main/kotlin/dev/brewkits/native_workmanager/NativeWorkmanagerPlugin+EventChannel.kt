@@ -514,11 +514,13 @@ internal fun NativeWorkmanagerPlugin.observeWorkCompletion(taskId: String, isPer
                                     )
                                 }
                                 NativeLogger.e("❌ WorkInfo FAILED (fallback): $taskId")
+                                val deadlineSkip = dev.brewkits.native_workmanager.concurrency
+                                    .DeadlineGuard.takeSkipMessage(taskId)
                                 eventSink?.success(mapOf(
                                     "taskId" to taskId,
                                     "success" to false,
-                                    "message" to "Task failed",
-                                    "errorCode" to "WORKER_EXCEPTION",
+                                    "message" to (deadlineSkip ?: "Task failed"),
+                                    "errorCode" to if (deadlineSkip != null) "UNKNOWN" else "WORKER_EXCEPTION",
                                     "resultData" to outputDataMap,
                                     "timestamp" to System.currentTimeMillis()
                                 ))

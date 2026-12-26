@@ -88,6 +88,42 @@ extension NativeWorkmanagerPlugin {
 
     // MARK: - getTasksByTag
 
+    /// Cancels every task whose worker class is `workerClassName` (1.12.0).
+    ///
+    /// The task store is the only place that records a task's worker class on iOS, so it
+    /// decides which tasks match; each match is then cancelled the same way
+    /// `handleCancelByTag` cancels a tagged task.
+    func handleCancelByWorkerClass(call: FlutterMethodCall, result: @escaping FlutterResult) {
+        guard let args = call.arguments as? [String: Any],
+              let workerClassName = args["workerClassName"] as? String,
+              !workerClassName.isEmpty else {
+            result(FlutterError(code: "INVALID_ARGS", message: "workerClassName required", details: nil))
+            return
+        }
+
+        if #available(iOS 13.0, *) {
+            let ids = taskStore?.allTasks()
+                .filter { $0.workerClassName == workerClassName }
+                .map { $0.taskId } ?? []
+            NativeLogger.d("Canceling \(ids.count) tasks with worker class '\(workerClassName)'")
+            for taskId in ids {
+                BackgroundSessionManager.shared.cancel(taskId: taskId)
+                taskStore?.updateStatus(taskId: taskId, status: "cancelled")
+                BGTaskSchedulerManager.shared.cancelTask(taskId: taskId)
+                DartTaskCancellationRegistry.shared.markCancelled(taskId) // issue #66
+                stateQueue.async(flags: .barrier) {
+                    self.activeTasks[taskId]?.cancel()
+                    self.activeTasks.removeValue(forKey: taskId)
+                    self.activeTaskGenerations.removeValue(forKey: taskId) // see its doc comment
+                    self.taskStates[taskId] = .cancelled
+                    self.taskTags.removeValue(forKey: taskId)
+                    self.workers[taskId]?.stop()
+                }
+            }
+        }
+        result(nil)
+    }
+
     func handleGetTasksByTag(call: FlutterMethodCall, result: @escaping FlutterResult) {
         guard let args = call.arguments as? [String: Any],
               let tag = args["tag"] as? String else {

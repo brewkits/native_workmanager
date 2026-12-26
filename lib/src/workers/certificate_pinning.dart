@@ -34,6 +34,12 @@ import 'package:flutter/foundation.dart';
 /// offline — and treat the pin list as something that must be updated
 /// *before* a rotation, not after.
 ///
+/// A pin matches any certificate in the chain the platform built from the
+/// leaf, on Android (OkHttp) and, since 1.12.0, on iOS too, so pinning the
+/// intermediate CA works as the backup. Supported key types: RSA-2048,
+/// RSA-3072 and RSA-4096 (public exponent 65537), EC P-256 and EC P-384. A
+/// host whose key is anything else is rejected, never let through unchecked.
+///
 /// Reaching the pinned host is also the only way to find out the pins are
 /// wrong, so verify against a build that actually performs a request before
 /// shipping.

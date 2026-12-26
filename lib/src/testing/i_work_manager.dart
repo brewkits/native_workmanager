@@ -75,6 +75,7 @@ abstract interface class IWorkManager {
     Constraints constraints,
     ExistingTaskPolicy existingPolicy,
     String? tag,
+    DateTime? deadline,
   });
 
   /// Schedule multiple tasks in one call.
@@ -95,6 +96,9 @@ abstract interface class IWorkManager {
 
   /// Cancel all tasks with the given tag.
   Future<void> cancelByTag({required String tag});
+
+  /// Cancel all tasks whose worker class is [workerClassName].
+  Future<void> cancelByWorkerClass(String workerClassName);
 
   /// Cancel all pending and running tasks.
   Future<void> cancelAll();

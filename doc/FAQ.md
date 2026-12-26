@@ -453,7 +453,7 @@ await NativeWorkManager.enqueue(
 
 ### Q: Can I create custom native workers in Kotlin/Swift?
 
-**A:** Yes! See [Custom Native Workers Guide](EXTENSIBILITY.md)
+**A:** Yes! See [Custom Native Workers Guide](use-cases/07-custom-native-workers.md)
 
 **Quick example:**
 
@@ -504,7 +504,7 @@ class MyCustomWorker: IosWorker {
 - ✅ **MIT licensed** - Commercial use allowed
 - ✅ **Comprehensive docs** - 20+ guides
 
-[See Production Guide →](PRODUCTION_GUIDE.md)
+[See Best Practices →](BEST_PRACTICES.md)
 
 ---
 

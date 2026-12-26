@@ -251,8 +251,9 @@ void main() {
       expect(ScheduleResult.values, contains(ScheduleResult.throttled));
     });
 
-    test('ScheduleResult has exactly 3 values (no accidental additions)', () {
-      expect(ScheduleResult.values.length, 3);
+    test('ScheduleResult has exactly 4 values (no accidental additions)', () {
+      // deadlineAlreadyPassed was added on purpose in 1.12.0 (per-task deadline).
+      expect(ScheduleResult.values.length, 4);
     });
   });
 

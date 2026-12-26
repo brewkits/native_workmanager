@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'battery_restriction.dart';
+import 'process_exit.dart';
 import 'constraints.dart';
 import 'events.dart';
 import 'native_work_manager.dart'
@@ -310,6 +311,7 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
     required Constraints constraints,
     required ExistingTaskPolicy existingPolicy,
     String? tag,
+    DateTime? deadline,
   }) async {
     final result = await methodChannel.invokeMethod<String>('enqueue', {
       'taskId': taskId,
@@ -319,6 +321,7 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
       'constraints': constraints.toMap(),
       'existingPolicy': existingPolicy.name,
       if (tag != null) 'tag': tag,
+      if (deadline != null) 'deadlineMs': deadline.millisecondsSinceEpoch,
     });
 
     return _parseScheduleResult(result);
@@ -327,6 +330,12 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
   @override
   Future<void> cancelByTag({required String tag}) async {
     await methodChannel.invokeMethod<void>('cancelByTag', {'tag': tag});
+  }
+
+  @override
+  Future<void> cancelByWorkerClass({required String workerClassName}) async {
+    await methodChannel.invokeMethod<void>(
+        'cancelByWorkerClass', {'workerClassName': workerClassName});
   }
 
   @override
@@ -484,19 +493,13 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
       return ScheduleResult.rejectedOsPolicy;
     }
     if (lower == 'throttled') return ScheduleResult.throttled;
+    if (lower == 'deadline_already_passed' ||
+        lower == 'deadlinealreadypassed') {
+      return ScheduleResult.deadlineAlreadyPassed;
+    }
 
     // Log unknown values instead of silently treating them as accepted.
     // This surfaces native-side bugs (e.g. typos, new values) during development.
-    //
-    // Known gap: the Android bridge already forwards 'DEADLINE_ALREADY_PASSED'
-    // (see NativeWorkmanagerPlugin+Enqueue.kt), which lands here and degrades to
-    // `accepted`. That is currently unreachable — verified on device 2026-09-06:
-    // a windowed trigger whose `latest` has elapsed returns `accepted` on BOTH
-    // platforms, because the plugin never sets kmpworkmanager's `deadlineMs`
-    // (KMPSchedulerBridge passes nil). Wiring per-task deadlines MUST add a
-    // ScheduleResult value for it first, or a skipped task will report as
-    // accepted — the Issue #30 failure shape, where native forwards a field and
-    // Dart quietly drops it.
     developer.log(
       'NativeWorkManager: Unrecognised schedule result "$result" — defaulting to accepted. '
       'This may indicate a platform bug or version mismatch.',
@@ -520,6 +523,19 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
       'filePath': path,
       if (mimeType != null) 'mimeType': mimeType,
     });
+  }
+
+  @override
+  Future<List<ProcessExitInfo>> recentProcessExits({int max = 10}) async {
+    final result = await methodChannel
+        .invokeMethod<List<Object?>>('recentProcessExits', {'max': max});
+    if (result == null) return const [];
+    return [
+      for (final item in result)
+        if (item is Map)
+          ProcessExitInfo.fromMap(
+              item.map((key, value) => MapEntry(key.toString(), value))),
+    ];
   }
 
   @override

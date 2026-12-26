@@ -120,6 +120,14 @@ final class ProgressReporter {
         
         lock.unlock()
 
+        // iOS 26 continued processing: keep the system progress UI current even when no Dart
+        // listener is attached (onProgress is only set while the progress stream is listened to).
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            ContinuedProcessingManager.shared.reportProgress(taskId: taskId, percent: clamped)
+        }
+        #endif
+
         onProgress?(dict)
     }
 

@@ -644,8 +644,8 @@ await NativeWorkManager.enqueue(
 
 ## See Also
 
-- **[HttpUploadWorker](./HTTP_UPLOAD.md)** - Upload processed images
-- **[FileCompressionWorker](./FILE_COMPRESSION.md)** - Compress images into ZIP
+- **[HttpUploadWorker](../API_REFERENCE.md)** - Upload processed images
+- **[FileCompressionWorker](../API_REFERENCE.md)** - Compress images into ZIP
 - **[Task Chains Guide](../use-cases/06-chain-processing.md)** - Build image processing pipelines
 
 ---

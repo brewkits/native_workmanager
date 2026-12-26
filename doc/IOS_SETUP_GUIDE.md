@@ -50,6 +50,8 @@ You must register the background task identifiers used by the plugin. Open `ios/
   <string>dev.brewkits.native_workmanager.refresh</string>
   <!-- Used for heavy background tasks (Processing tasks) -->
   <string>dev.brewkits.native_workmanager.task</string>
+  <!-- Optional, iOS 26: Constraints.iosContinuedProcessing (BGContinuedProcessingTask) -->
+  <string>$(PRODUCT_BUNDLE_IDENTIFIER).continued.*</string>
 </array>
 
 <key>UIBackgroundModes</key>
@@ -58,6 +60,31 @@ You must register the background task identifiers used by the plugin. Open `ios/
   <string>processing</string>
 </array>
 ```
+
+### iOS 26: continued processing tasks (optional)
+
+A one-time task that the user starts and waits for, such as an export or an upload, can run as
+a `BGContinuedProcessingTask` (1.12.0):
+
+```dart
+await NativeWorkManager.enqueue(
+  taskId: 'export-${clip.id}',
+  worker: myExportWorker,
+  constraints: const Constraints(
+    iosContinuedProcessing: IosContinuedProcessing(
+      title: 'Exporting video',
+      subtitle: 'holiday.mov',
+    ),
+  ),
+);
+```
+
+iOS keeps the task running after the user leaves the app and shows its title, subtitle and
+progress in a system Live Activity, where the user can cancel it. Report progress from the
+worker: iOS ends the tasks that show the least progress first. Needs the
+`$(PRODUCT_BUNDLE_IDENTIFIER).continued.*` entry above, an app in the foreground at
+`enqueue()`, a one-time trigger without delay, iOS 26 and Xcode 26. When any of these is
+missing the task runs in-process as before; nothing else changes.
 
 ---
 

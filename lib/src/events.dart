@@ -165,6 +165,18 @@ enum ScheduleResult {
   /// The app is scheduling tasks too rapidly. The OS rejected this task
   /// to prevent resource abuse. Wait and retry with exponential backoff.
   throttled,
+
+  /// The task's `deadline` had already passed when it was enqueued, so it was
+  /// not scheduled at all.
+  ///
+  /// See the `deadline` parameter of [NativeWorkManager.enqueue]. A task whose
+  /// deadline passes later, while it waits to run, is skipped then and reports
+  /// a failed [TaskEvent] whose message starts with
+  /// [TaskEvent.deadlineExceededMessage].
+  ///
+  /// Added in 1.12.0. An exhaustive `switch` over [ScheduleResult] needs a
+  /// case for it.
+  deadlineAlreadyPassed,
 }
 
 /// Policy for handling existing tasks with the same ID.
@@ -250,11 +262,11 @@ enum ScheduleResult {
 ///
 /// ## Comparison
 ///
-/// | Scenario | Keep | Replace |
-/// |----------|------|---------|
-/// | Task already exists | New request ignored | Old task cancelled, new scheduled |
-/// | Task not found | New task scheduled | New task scheduled |
-/// | Typical use case | Prevent duplicates | Update configuration |
+/// | Scenario | Keep | Replace | Update |
+/// |----------|------|---------|--------|
+/// | Task already exists | New request ignored | Old task cancelled, new scheduled | Periodic: new input and constraints, same schedule. One-time: as Replace |
+/// | Task not found | New task scheduled | New task scheduled | New task scheduled |
+/// | Typical use case | Prevent duplicates | Update configuration | Change a periodic task without resetting its timer |
 ///
 /// ## Default Behavior
 ///
@@ -276,6 +288,21 @@ enum ExistingTaskPolicy {
   /// If a task with the same ID already exists, it is cancelled and replaced
   /// with the new task. Use this when updating task configuration.
   replace,
+
+  /// Update a periodic task in place: its worker input and constraints change,
+  /// but its schedule does not restart.
+  ///
+  /// With [replace], a periodic task's interval starts again from the moment of
+  /// the new `enqueue()`. With [update], the next run keeps the time the
+  /// existing task already had.
+  ///
+  /// - Android: `ExistingPeriodicWorkPolicy.UPDATE`.
+  /// - iOS: the pending `BGTaskRequest` keeps its `earliestBeginDate`.
+  ///
+  /// For a one-time task this behaves exactly like [replace].
+  ///
+  /// Added in 1.12.0.
+  update,
 }
 
 /// Current status of a task.
@@ -688,6 +715,17 @@ class TaskEvent {
     this.isStarted = false,
     this.workerType,
   });
+
+  /// Start of [message] on the failed event of a task that was skipped because
+  /// its `deadline` (see [NativeWorkManager.enqueue]) passed before it could
+  /// run. Its [errorCode] is [NativeWorkManagerError.unknown]: the enum gets no
+  /// new value in a minor release, because that would break exhaustive
+  /// `switch` statements.
+  static const String deadlineExceededMessage = 'Deadline exceeded';
+
+  /// `true` for the failed event of a task skipped because its deadline passed.
+  bool get isDeadlineExceeded =>
+      !success && (message?.startsWith(deadlineExceededMessage) ?? false);
 
   /// ID of the task.
   final String taskId;

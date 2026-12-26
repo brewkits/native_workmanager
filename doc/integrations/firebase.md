@@ -21,7 +21,7 @@ This guide shows how to integrate Firebase with native_workmanager for backgroun
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.4.1
+  native_workmanager: ^1.12.0
   firebase_core: ^2.24.0
   firebase_analytics: ^10.7.0
   firebase_crashlytics: ^3.4.0
@@ -768,7 +768,7 @@ class FirebaseSyncService {
 ## Additional Resources
 
 - [Firebase Flutter Documentation](https://firebase.google.com/docs/flutter/setup)
-- [native_workmanager Dart Workers](../EXTENSIBILITY.md)
+- [Custom native workers](../use-cases/07-custom-native-workers.md)
 
 ---
 

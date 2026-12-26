@@ -21,7 +21,7 @@ This guide shows how to use Dio with native_workmanager for background HTTP task
 
 ```yaml
 dependencies:
-  native_workmanager: ^1.4.1
+  native_workmanager: ^1.12.0
   dio: ^5.4.0
 ```
 
@@ -535,7 +535,7 @@ worker: NativeWorker.httpRequest(url: '...'),
 ## Additional Resources
 
 - [Dio Documentation](https://pub.dev/packages/dio)
-- [native_workmanager Dart Workers](../EXTENSIBILITY.md)
+- [Custom native workers](../use-cases/07-custom-native-workers.md)
 
 ---
 

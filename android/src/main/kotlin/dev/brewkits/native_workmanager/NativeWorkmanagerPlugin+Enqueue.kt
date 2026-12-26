@@ -227,7 +227,7 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
             // Custom workers carry a pre-encoded "input" JSON string;
             // built-in workers need the entire workerConfig serialised as their input.
             // Inject taskId into all worker configs for progress reporting
-            val inputJson: String? = when {
+            val baseInputJson: String? = when {
                 workerConfig == null -> null
                 workerConfig["workerType"] == "custom" -> workerConfig["input"] as? String
                 else -> {
@@ -248,6 +248,31 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
                 }
             }
             val tag = call.argument<String>("tag")
+
+            // Per-task deadline (1.12.0). Dart only sends it with a one-time trigger and only
+            // when it is still in the future. It travels inside the input JSON as
+            // `__deadlineMs`, next to `__taskId`, and ConcurrencyLimitedWorker skips the run
+            // once it has passed — see DeadlineGuard. Not kmpworkmanager's KEY_DEADLINE_MS:
+            // BaseKmpWorker answers a missed deadline with Result.success(), which this
+            // plugin would report to Dart as a successful task.
+            // A windowed trigger's `latest` (an offset from now) is a deadline too. It goes
+            // through DeadlineGuard for the same reason: kmpworkmanager's own Windowed
+            // guard would report a skipped task as a success.
+            val window = call.argument<Map<String, Any?>>("trigger")?.takeIf { it["type"] == "windowed" }
+            val windowDeadlineMs = window?.let {
+                val earliest = (it["earliestMs"] as? Number)?.toLong() ?: 0L
+                val latest = (it["latestMs"] as? Number)?.toLong() ?: 0L
+                require(latest >= earliest) { "windowed trigger: latest must not be before earliest" }
+                System.currentTimeMillis() + latest
+            }
+            val deadlineMs = (call.argument<Any>("deadlineMs") as? Number)?.toLong() ?: windowDeadlineMs
+            if (deadlineMs != null && deadlineMs <= System.currentTimeMillis()) {
+                result.success("DEADLINE_ALREADY_PASSED")
+                return@launch
+            }
+            val inputJson = if (deadlineMs != null) {
+                dev.brewkits.native_workmanager.concurrency.DeadlineGuard.inject(baseInputJson, deadlineMs, taskId)
+            } else baseInputJson
 
             // Store tag if provided
             if (tag != null) {
@@ -329,9 +354,8 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
                     TaskTrigger.Exact(atEpochMillis = scheduledTimeMs)
                 }
                 "windowed" -> {
-                    val earliestMs = (triggerMap?.get("earliestMs") as? Number)?.toLong() ?: 0L
-                    val latestMs = (triggerMap?.get("latestMs") as? Number)?.toLong() ?: 0L
-                    TaskTrigger.Windowed(earliest = earliestMs, latest = latestMs)
+                    // Starts no earlier than `earliest`; `latest` was injected as the deadline above.
+                    TaskTrigger.OneTime(initialDelayMs = (triggerMap?.get("earliestMs") as? Number)?.toLong() ?: 0L)
                 }
                 "contentUri" -> {
                     val uriString = triggerMap?.get("uriString") as? String ?: ""
@@ -355,6 +379,7 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
             val existingPolicyStr = call.argument<String>("existingPolicy") ?: "replace"
             val policy = when (existingPolicyStr.lowercase()) {
                 "replace" -> ExistingPolicy.REPLACE
+                "update" -> ExistingPolicy.UPDATE
                 else -> ExistingPolicy.KEEP
             }
 
@@ -598,6 +623,48 @@ internal fun NativeWorkmanagerPlugin.handleCancelByTag(call: MethodCall, result:
     }
 }
 
+internal fun NativeWorkmanagerPlugin.handleCancelByWorkerClass(call: MethodCall, result: Result) {
+    scope.launch {
+        try {
+            val workerClassName = call.argument<String>("workerClassName")
+                ?: return@launch result.error("INVALID_ARGS", "workerClassName required", null)
+
+            val tasksToCancel = withContext(Dispatchers.IO) {
+                taskStore.getAllTasks()
+                    .filter { it.workerClassName == workerClassName && it.tag != "__native_wm_internal__" }
+                    .map { it.taskId }
+            }
+            NativeLogger.d("Canceling ${tasksToCancel.size} tasks with worker class '$workerClassName'")
+
+            // Every request enqueued by this plugin carries its worker class name as a
+            // WorkManager tag (enqueueOneTimeWorkDirect / enqueuePeriodicWorkDirect), so one
+            // call also reaches work the task store does not list.
+            withContext(Dispatchers.IO) {
+                WorkManager.getInstance(context).cancelAllWorkByTag(workerClassName).await()
+                tasksToCancel.forEach { taskId ->
+                    taskStore.updateStatus(taskId = taskId, status = "cancelled")
+                }
+            }
+
+            tasksToCancel.forEach { taskId ->
+                cleanupTempFilesForTask(taskId)
+                taskTags.remove(taskId)
+                taskStatuses[taskId] = "cancelled"
+                taskNotifTitles.remove(taskId)?.let { DownloadNotificationManager.dismiss(context, taskId) }
+                taskAllowPause.remove(taskId)
+                taskFilenames.remove(taskId)
+                dev.brewkits.native_workmanager.workers.utils.ProgressReporter.clearTask(taskId)
+            }
+
+            result.success(null)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            result.error("CANCEL_ERROR", e.message, null)
+        }
+    }
+}
+
 internal fun NativeWorkmanagerPlugin.handleGetTasksByTag(call: MethodCall, result: Result) {
     scope.launch {
         try {
@@ -730,7 +797,7 @@ internal fun NativeWorkmanagerPlugin.enqueueOneTimeWorkDirect(
         // The worker reads the file and deletes it after use.
         val payloadBytes = effectiveInputJson.toByteArray(Charsets.UTF_8)
         if (payloadBytes.size > 10 * 1024) {
-            val spillFile = java.io.File(context.cacheDir, "wm_spill_${taskId}.json")
+            val spillFile = java.io.File(spillInputDir(context), "wm_spill_${taskId}.json")
             spillFile.writeText(effectiveInputJson, Charsets.UTF_8)
             // Use the same key as kmpworkmanager (NativeTaskScheduler.KEY_INPUT_JSON_FILE)
             // so BaseKmpWorker.resolveInputJson() picks it up without any changes.
@@ -776,8 +843,10 @@ internal fun NativeWorkmanagerPlugin.enqueueOneTimeWorkDirect(
     }
     requestBuilder.setBackoffCriteria(wmBackoffPolicy, constraints.backoffDelayMs, TimeUnit.MILLISECONDS)
 
+    // UPDATE has no meaning for a one-time task beyond "use the new request", so it is
+    // treated as REPLACE, as kmpworkmanager documents for ExistingPolicy.UPDATE.
     val workPolicy = when (policy) {
-        ExistingPolicy.REPLACE -> ExistingWorkPolicy.REPLACE
+        ExistingPolicy.REPLACE, ExistingPolicy.UPDATE -> ExistingWorkPolicy.REPLACE
         else -> ExistingWorkPolicy.KEEP
     }
     val request = requestBuilder.build()
@@ -821,7 +890,7 @@ internal fun NativeWorkmanagerPlugin.enqueuePeriodicWorkDirect(
     if (effectiveInputJson != null) {
         val payloadBytes = effectiveInputJson.toByteArray(Charsets.UTF_8)
         if (payloadBytes.size > 10 * 1024) {
-            val spillFile = java.io.File(context.cacheDir, "wm_spill_${taskId}.json")
+            val spillFile = java.io.File(spillInputDir(context), "wm_spill_${taskId}.json")
             spillFile.writeText(effectiveInputJson, Charsets.UTF_8)
             dataBuilder.putString("inputJsonFile", spillFile.absolutePath)
         } else {
@@ -874,8 +943,11 @@ internal fun NativeWorkmanagerPlugin.enqueuePeriodicWorkDirect(
     }
     requestBuilder.setBackoffCriteria(wmBackoffPolicy, constraints.backoffDelayMs, TimeUnit.MILLISECONDS)
 
+    // UPDATE keeps the existing period's timing and swaps in the new input and constraints
+    // (WorkManager 2.8+). REPLACE restarts the interval from now.
     val workPolicy = when (policy) {
         ExistingPolicy.REPLACE -> ExistingPeriodicWorkPolicy.REPLACE
+        ExistingPolicy.UPDATE -> ExistingPeriodicWorkPolicy.UPDATE
         else -> ExistingPeriodicWorkPolicy.KEEP
     }
     
@@ -883,3 +955,12 @@ internal fun NativeWorkmanagerPlugin.enqueuePeriodicWorkDirect(
     WorkManager.getInstance(context).enqueueUniquePeriodicWork(taskId, workPolicy, request)
     NativeLogger.d("✅ Periodic '$taskId' enqueued via direct WorkManager (delay=${delayMs}ms)")
 }
+
+/**
+ * Where input over WorkManager's 10 KB Data limit is written (`inputJsonFile`). Not cacheDir:
+ * the system may empty that at any time, and since kmpworkmanager 3.5.2 a missing spill file
+ * fails the task (it used to run with null input). noBackupFilesDir also keeps the payload,
+ * which can carry tokens, out of cloud backups.
+ */
+internal fun spillInputDir(context: android.content.Context): java.io.File =
+    java.io.File(context.noBackupFilesDir, "native_workmanager_input").apply { mkdirs() }

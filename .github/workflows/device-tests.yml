@@ -59,7 +59,18 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: python3 scripts/run_device_groups.py emulator-5554 --only "${{ github.event.inputs.groups }}"
+          script: python3 scripts/run_device_groups.py emulator-5554 --only "${{ github.event.inputs.groups }}" --log-dir device-test-logs
+
+      # Full flutter output for every group. Without it a failure that printed no `[E]` line
+      # (a Gradle or install error) could only be reported as "unknown failure".
+      - name: Upload device test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-test-logs-android
+          path: device-test-logs/
+          if-no-files-found: ignore
+          retention-days: 14
 
   ios:
     name: iOS simulator
@@ -89,4 +100,13 @@ jobs:
         run: cd example && flutter pub get
 
       - name: Run device groups
-        run: python3 scripts/run_device_groups.py "${{ steps.sim.outputs.udid }}" --only "${{ github.event.inputs.groups }}"
+        run: python3 scripts/run_device_groups.py "${{ steps.sim.outputs.udid }}" --only "${{ github.event.inputs.groups }}" --log-dir device-test-logs
+
+      - name: Upload device test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: device-test-logs-ios
+          path: device-test-logs/
+          if-no-files-found: ignore
+          retention-days: 14

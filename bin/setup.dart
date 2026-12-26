@@ -227,6 +227,20 @@ $idStr
     }
   }
 
+  // 3. Optional (1.12.0): the wildcard that lets Constraints.iosContinuedProcessing run a task
+  // as an iOS 26 BGContinuedProcessingTask. Added when patching; never reported as missing
+  // by --check, because an app that does not use continued processing does not need it.
+  const continuedWildcard = r'$(PRODUCT_BUNDLE_IDENTIFIER).continued.*';
+  if (!checkOnly &&
+      content.contains('<key>BGTaskSchedulerPermittedIdentifiers</key>') &&
+      !content.contains('<string>$continuedWildcard</string>')) {
+    patches.add('Add optional identifier: $continuedWildcard (iOS 26 continued processing)');
+    content = content.replaceFirst(
+      RegExp(r'<key>BGTaskSchedulerPermittedIdentifiers</key>\s*<array>'),
+      '<key>BGTaskSchedulerPermittedIdentifiers</key>\n\t<array>\n\t\t<string>$continuedWildcard</string>',
+    );
+  }
+
   var success = true;
   if (patches.isNotEmpty) {
     if (checkOnly) {
@@ -355,6 +369,8 @@ What it does:
   iOS
     Patches ios/Runner/Info.plist with:
       - UIBackgroundModes: fetch, processing
-      - BGTaskSchedulerPermittedIdentifiers: 2 required task identifiers
+      - BGTaskSchedulerPermittedIdentifiers: 2 required task identifiers, plus
+        \$(PRODUCT_BUNDLE_IDENTIFIER).continued.* (optional, iOS 26
+        continued processing; not checked by --check)
 ''');
 }
