@@ -114,8 +114,8 @@ jobs:
 
       - name: Check formatting (plugin)
         run: |
-          dart format --output=none --set-exit-if-changed lib test || {
-            echo "❌ Run: dart format lib test"
+          dart format --output=none --set-exit-if-changed lib test bin || {
+            echo "❌ Run: dart format lib test bin"
             exit 1
           }
           echo "✅ Plugin formatted"

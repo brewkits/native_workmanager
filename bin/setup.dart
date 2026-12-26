@@ -234,7 +234,8 @@ $idStr
   if (!checkOnly &&
       content.contains('<key>BGTaskSchedulerPermittedIdentifiers</key>') &&
       !content.contains('<string>$continuedWildcard</string>')) {
-    patches.add('Add optional identifier: $continuedWildcard (iOS 26 continued processing)');
+    patches.add(
+        'Add optional identifier: $continuedWildcard (iOS 26 continued processing)');
     content = content.replaceFirst(
       RegExp(r'<key>BGTaskSchedulerPermittedIdentifiers</key>\s*<array>'),
       '<key>BGTaskSchedulerPermittedIdentifiers</key>\n\t<array>\n\t\t<string>$continuedWildcard</string>',
