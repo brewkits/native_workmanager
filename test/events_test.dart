@@ -188,10 +188,13 @@ void main() {
 
   group('ScheduleResult -', () {
     test('all enum values exist', () {
-      expect(ScheduleResult.values, hasLength(3));
+      expect(ScheduleResult.values, hasLength(4));
       expect(ScheduleResult.values, contains(ScheduleResult.accepted));
       expect(ScheduleResult.values, contains(ScheduleResult.rejectedOsPolicy));
       expect(ScheduleResult.values, contains(ScheduleResult.throttled));
+      // 1.12.0, per-task deadline.
+      expect(ScheduleResult.values,
+          contains(ScheduleResult.deadlineAlreadyPassed));
     });
 
     test('enum values have correct names', () {

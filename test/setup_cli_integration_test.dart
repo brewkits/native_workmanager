@@ -73,8 +73,8 @@ name: test_app
     expect(modifiedPlist, contains('BGTaskSchedulerPermittedIdentifiers'));
     expect(modifiedPlist, contains('dev.brewkits.native_workmanager.refresh'));
     // 1.12.0: optional wildcard for iOS 26 continued processing.
-    expect(modifiedPlist,
-        contains('dev.brewkits.native_workmanager.continued.*'));
+    expect(
+        modifiedPlist, contains('dev.brewkits.native_workmanager.continued.*'));
   });
 
   test('CLI --check must not modify files and return non-zero exit code',
