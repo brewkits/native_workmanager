@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.12.2] - 2026-12-26
+
+- Support `build` 5.x (`>=4.0.0 <6.0.0`). No changes to the generated code.
+
 ## [1.12.1] - 2026-12-26
 
 Version kept in step with `native_workmanager` 1.12.1. No code generation changes.
