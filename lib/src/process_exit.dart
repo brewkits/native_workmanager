@@ -75,6 +75,7 @@ class ProcessExitInfo {
   bool get isMemoryKill => isMemoryLimiter || reason == 'lowMemory';
 
   @override
-  String toString() => 'ProcessExitInfo($reason${isMemoryLimiter ? ', memoryLimiter' : ''}, '
+  String toString() =>
+      'ProcessExitInfo($reason${isMemoryLimiter ? ', memoryLimiter' : ''}, '
       '$timestamp, rssKb: $rssKb${description != null ? ', $description' : ''})';
 }

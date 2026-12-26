@@ -493,7 +493,8 @@ class MethodChannelNativeWorkManager extends NativeWorkManagerPlatform {
       return ScheduleResult.rejectedOsPolicy;
     }
     if (lower == 'throttled') return ScheduleResult.throttled;
-    if (lower == 'deadline_already_passed' || lower == 'deadlinealreadypassed') {
+    if (lower == 'deadline_already_passed' ||
+        lower == 'deadlinealreadypassed') {
       return ScheduleResult.deadlineAlreadyPassed;
     }
 
