@@ -41,12 +41,13 @@ Features:
   }
   s.swift_version = '5.0'
 
-  # KMP WorkManager Framework (kmpworkmanager v3.5.0)
+  # KMP WorkManager Framework (kmpworkmanager v3.5.0 for now; 3.5.2 once its zip exists)
   # Downloaded from GitHub Releases to stay under the pub.dev 100 MB package limit.
-  # RELEASE STEP: attach the rebuilt 3.5.0 KMPWorkManager.xcframework.zip to the v1.8.0
-  # release. The git-tracked copy under ios/Frameworks/ is already 3.5.0 for local/CI
-  # builds; this download only fires for pub.dev installs where .pubignore strips
-  # ios/Frameworks/. Keep this URL and Package.swift's binaryTarget URL on the same asset.
+  # RELEASE STEP (needs a Mac): build KMPWorkManager.xcframework.zip from the kmpworkmanager
+  # v3.5.2 TAG, copy the framework to ios/Frameworks/ (git-tracked, for local/CI builds),
+  # attach the zip to the v1.12.0 release and point this URL at it. This download only
+  # fires for pub.dev installs where .pubignore strips ios/Frameworks/. Keep this URL and
+  # Package.swift's binaryTarget URL on the same asset.
   s.prepare_command = <<-CMD
     set -e
     if [ ! -d "Frameworks/KMPWorkManager.xcframework" ]; then
