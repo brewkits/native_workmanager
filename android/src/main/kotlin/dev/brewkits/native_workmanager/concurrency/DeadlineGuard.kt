@@ -21,6 +21,16 @@ import org.json.JSONObject
 internal object DeadlineGuard {
     const val KEY = "__deadlineMs"
 
+    private const val TASK_KEY = "__deadlineTaskId"
+
+    /**
+     * Skip messages by taskId. kmpworkmanager's completion event names the worker class, not the
+     * task, so the plugin reports this failure from WorkInfo, which carries no message.
+     */
+    private val skipped = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun takeSkipMessage(taskId: String): String? = skipped.remove(taskId)
+
     /** Must match `TaskEvent.deadlineExceededMessage` on the Dart side. */
     const val MESSAGE_PREFIX = "Deadline exceeded"
 
@@ -29,7 +39,7 @@ internal object DeadlineGuard {
      * Input that is not a JSON object cannot carry the key, so the deadline is dropped with a
      * warning rather than corrupting the worker's input.
      */
-    fun inject(inputJson: String?, deadlineMs: Long): String? {
+    fun inject(inputJson: String?, deadlineMs: Long, taskId: String? = null): String? {
         val json = try {
             if (inputJson.isNullOrBlank()) JSONObject() else JSONObject(inputJson)
         } catch (e: Exception) {
@@ -37,6 +47,7 @@ internal object DeadlineGuard {
             return inputJson
         }
         json.put(KEY, deadlineMs)
+        if (taskId != null) json.put(TASK_KEY, taskId)
         return json.toString()
     }
 
@@ -54,9 +65,12 @@ internal object DeadlineGuard {
         val deadline = deadlineOf(input) ?: return null
         if (nowMs <= deadline) return null
         val lateMs = nowMs - deadline
-        NativeLogger.w("$MESSAGE_PREFIX by ${lateMs}ms — task skipped")
+        val message = "$MESSAGE_PREFIX by ${lateMs}ms — task skipped"
+        NativeLogger.w(message)
+        val taskId = runCatching { JSONObject(input!!).optString(TASK_KEY) }.getOrNull()
+        if (!taskId.isNullOrEmpty()) skipped[taskId] = message
         return WorkerResult.Failure(
-            message = "$MESSAGE_PREFIX by ${lateMs}ms — task skipped",
+            message = message,
             shouldRetry = false
         )
     }

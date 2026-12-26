@@ -14,7 +14,8 @@ import native_workmanager_objc
 /// (`executeWorkerSync`); this type only owns the BGTask around it.
 ///
 /// Each task gets its own identifier under the `Info.plist` wildcard
-/// `dev.brewkits.native_workmanager.continued.*`, because BGTaskScheduler keeps one request per
+/// `<host bundle id>.continued.*` (Apple requires the submitting app's bundle ID as the prefix,
+/// see `BGTaskRequest.h`), because BGTaskScheduler keeps one request per
 /// identifier and these handlers may be registered after launch (unlike BGProcessingTask).
 ///
 /// Everything that names an iOS 26 type is behind `#if compiler(>=6.2)` (Xcode 26) and
@@ -22,8 +23,8 @@ import native_workmanager_objc
 final class ContinuedProcessingManager {
     static let shared = ContinuedProcessingManager()
 
-    static let wildcardIdentifier = "dev.brewkits.native_workmanager.continued.*"
-    static let identifierPrefix = "dev.brewkits.native_workmanager.continued."
+    static let identifierPrefix = (Bundle.main.bundleIdentifier ?? "") + ".continued."
+    static let wildcardIdentifier = identifierPrefix + "*"
 
     private let lock = NSLock()
     /// taskId → the BGContinuedProcessingTask currently running it (typed as AnyObject so this

@@ -255,13 +255,23 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
             // once it has passed — see DeadlineGuard. Not kmpworkmanager's KEY_DEADLINE_MS:
             // BaseKmpWorker answers a missed deadline with Result.success(), which this
             // plugin would report to Dart as a successful task.
-            val deadlineMs = (call.argument<Any>("deadlineMs") as? Number)?.toLong()
+            // A windowed trigger's `latest` (an offset from now) is a deadline too. It goes
+            // through DeadlineGuard for the same reason: kmpworkmanager's own Windowed
+            // guard would report a skipped task as a success.
+            val window = call.argument<Map<String, Any?>>("trigger")?.takeIf { it["type"] == "windowed" }
+            val windowDeadlineMs = window?.let {
+                val earliest = (it["earliestMs"] as? Number)?.toLong() ?: 0L
+                val latest = (it["latestMs"] as? Number)?.toLong() ?: 0L
+                require(latest >= earliest) { "windowed trigger: latest must not be before earliest" }
+                System.currentTimeMillis() + latest
+            }
+            val deadlineMs = (call.argument<Any>("deadlineMs") as? Number)?.toLong() ?: windowDeadlineMs
             if (deadlineMs != null && deadlineMs <= System.currentTimeMillis()) {
                 result.success("DEADLINE_ALREADY_PASSED")
                 return@launch
             }
             val inputJson = if (deadlineMs != null) {
-                dev.brewkits.native_workmanager.concurrency.DeadlineGuard.inject(baseInputJson, deadlineMs)
+                dev.brewkits.native_workmanager.concurrency.DeadlineGuard.inject(baseInputJson, deadlineMs, taskId)
             } else baseInputJson
 
             // Store tag if provided
@@ -344,9 +354,8 @@ internal fun NativeWorkmanagerPlugin.handleEnqueue(call: MethodCall, result: Res
                     TaskTrigger.Exact(atEpochMillis = scheduledTimeMs)
                 }
                 "windowed" -> {
-                    val earliestMs = (triggerMap?.get("earliestMs") as? Number)?.toLong() ?: 0L
-                    val latestMs = (triggerMap?.get("latestMs") as? Number)?.toLong() ?: 0L
-                    TaskTrigger.Windowed(earliest = earliestMs, latest = latestMs)
+                    // Starts no earlier than `earliest`; `latest` was injected as the deadline above.
+                    TaskTrigger.OneTime(initialDelayMs = (triggerMap?.get("earliestMs") as? Number)?.toLong() ?: 0L)
                 }
                 "contentUri" -> {
                     val uriString = triggerMap?.get("uriString") as? String ?: ""

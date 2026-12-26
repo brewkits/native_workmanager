@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-26
+
 ### Added
 - **Per-task `deadline`** on `NativeWorkManager.enqueue()` (one-time tasks). A task that has
   not started by then is skipped instead of run late: it emits a failed `TaskEvent` with
@@ -30,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   user started can run as a `BGContinuedProcessingTask`, with system progress UI that the
   worker's progress drives and a cancel button for the user. Falls back to the old in-process
   path when iOS is older, the app is not in the foreground, or `Info.plist` lacks
-  `dev.brewkits.native_workmanager.continued.*` (`dart run native_workmanager:setup` adds it;
+  `$(PRODUCT_BUNDLE_IDENTIFIER).continued.*` (`dart run native_workmanager:setup` adds it;
   `--check` does not require it). Needs Xcode 26 to compile the iOS 26 part; older Xcode
   builds without it.
 
@@ -57,6 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   new parameter and method.
 
 ### Fixed
+- **`TaskTrigger.windowed` now honours its window.** `earliest` and `latest` are offsets from
+  now, but Android passed them to kmpworkmanager as epoch times, so every window counted as
+  already over: nothing was scheduled, although `enqueue()` reported `accepted`. On Android a
+  task that has not started by `latest` is now skipped with a failed "Deadline exceeded"
+  event. iOS ignored `earliest` and ran the task immediately; it now waits for it. On iOS
+  `latest` is still advisory.
 - **iOS TLS pinning refused every connection to a host with an RSA-2048 key** (since 1.8.0).
   The SubjectPublicKeyInfo header for RSA-2048 was copied from kmpworkmanager 3.5.0, which
   had it wrong (kmpworkmanager fixed it in 3.5.1), so a correctly pinned RSA-2048 host never

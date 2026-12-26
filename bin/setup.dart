@@ -230,7 +230,7 @@ $idStr
   // 3. Optional (1.12.0): the wildcard that lets Constraints.iosContinuedProcessing run a task
   // as an iOS 26 BGContinuedProcessingTask. Added when patching; never reported as missing
   // by --check, because an app that does not use continued processing does not need it.
-  const continuedWildcard = 'dev.brewkits.native_workmanager.continued.*';
+  const continuedWildcard = r'$(PRODUCT_BUNDLE_IDENTIFIER).continued.*';
   if (!checkOnly &&
       content.contains('<key>BGTaskSchedulerPermittedIdentifiers</key>') &&
       !content.contains('<string>$continuedWildcard</string>')) {
@@ -370,7 +370,7 @@ What it does:
     Patches ios/Runner/Info.plist with:
       - UIBackgroundModes: fetch, processing
       - BGTaskSchedulerPermittedIdentifiers: 2 required task identifiers, plus
-        dev.brewkits.native_workmanager.continued.* (optional, iOS 26
+        \$(PRODUCT_BUNDLE_IDENTIFIER).continued.* (optional, iOS 26
         continued processing; not checked by --check)
 ''');
 }

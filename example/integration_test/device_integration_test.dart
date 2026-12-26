@@ -4003,6 +4003,53 @@ void main() {
       await NativeWorkManager.cancel(taskId: id);
     });
 
+    testWidgets('v1_12_0: windowed earliest is relative to now', (tester) async {
+      Future<String> start(Duration earliest) async {
+        final id = _id('window_${earliest.inSeconds}');
+        final result = await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: TaskTrigger.windowed(
+            earliest: earliest,
+            latest: earliest + const Duration(minutes: 5),
+          ),
+          worker: NativeWorker.fileMkdir(
+            path: '${Directory.systemTemp.path}/$id',
+          ),
+        );
+        expect(result.scheduleResult, ScheduleResult.accepted);
+        return id;
+      }
+
+      final nowId = await start(Duration.zero);
+      expect((await _waitEvent(nowId))?.success, isTrue,
+          reason: 'an open window must actually run');
+
+      final laterId = await start(const Duration(minutes: 30));
+      final early =
+          await _waitEvent(laterId, timeout: const Duration(seconds: 10));
+      expect(early, isNull, reason: 'must not run before earliest');
+      await NativeWorkManager.cancel(taskId: laterId);
+    });
+
+    testWidgets('v1_12_0: windowed task started after latest is not a success',
+        (tester) async {
+      if (!Platform.isAndroid) return; // latest is advisory on iOS
+      final id = _id('window_missed');
+      final event = _waitEvent(id);
+      await NativeWorkManager.enqueue(
+        taskId: id,
+        // Zero-width window: WorkManager cannot start it on the exact millisecond.
+        trigger: const TaskTrigger.windowed(
+          earliest: Duration(seconds: 5),
+          latest: Duration(seconds: 5),
+        ),
+        worker: NativeWorker.fileMkdir(path: '${Directory.systemTemp.path}/$id'),
+      );
+      final e = await event;
+      expect(e?.success, isFalse);
+      expect(e?.isDeadlineExceeded, isTrue);
+    });
+
     // kmpworkmanager 3.4.1 made TaskTrigger.Windowed throw IllegalArgumentException
     // for latest < earliest. Before the bump an inverted window was accepted and the
     // task silently skipped as deadline-exceeded; after it, the native constructor
@@ -4932,6 +4979,74 @@ void main() {
   // These run on iOS only: on other platforms the API contractually returns an
   // already-closed stream (asserted in the last test here, and on the host in
   // test/unit/ios_live_activity_bridge_test.dart).
+  group('v1_12_0', () {
+    Worker mkdir(String name) => NativeWorker.fileMkdir(
+          path: '${Directory.systemTemp.path}/$name',
+        );
+
+    testWidgets('v1_12_0: a passed deadline schedules nothing', (tester) async {
+      final handle = await NativeWorkManager.enqueue(
+        taskId: _id('v112_past'),
+        worker: mkdir('v112_past'),
+        deadline: DateTime.now().subtract(const Duration(seconds: 1)),
+      );
+      expect(handle.scheduleResult, ScheduleResult.deadlineAlreadyPassed);
+    });
+
+    testWidgets('v1_12_0: a deadline that expires before the start fails the task',
+        (tester) async {
+      final id = _id('v112_expire');
+      final event = _waitEvent(id);
+      await NativeWorkManager.enqueue(
+        taskId: id,
+        trigger: const TaskTrigger.oneTime(Duration(seconds: 8)),
+        worker: mkdir('v112_expire'),
+        deadline: DateTime.now().add(const Duration(seconds: 2)),
+      );
+      final e = await event;
+      expect(e?.success, isFalse);
+      expect(e?.isDeadlineExceeded, isTrue);
+    });
+
+    testWidgets('v1_12_0: update and cancelByWorkerClass reach native',
+        (tester) async {
+      final id = _id('v112_periodic');
+      for (var i = 0; i < 2; i++) {
+        final handle = await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: const TaskTrigger.periodic(Duration(hours: 1),
+              runImmediately: false),
+          worker: mkdir('v112_periodic_$i'),
+          existingPolicy: ExistingTaskPolicy.update,
+        );
+        expect(handle.scheduleResult, ScheduleResult.accepted);
+      }
+      await NativeWorkManager.cancelByWorkerClass('FileSystemWorker');
+    });
+
+    testWidgets('v1_12_0: recentProcessExits answers on both platforms',
+        (tester) async {
+      final exits = await NativeWorkManager.recentProcessExits(max: 3);
+      expect(exits.length, lessThanOrEqualTo(3));
+      if (Platform.isIOS) expect(exits, isEmpty);
+    });
+
+    testWidgets('v1_12_0: a continued-processing request still completes',
+        (tester) async {
+      final id = _id('v112_continued');
+      final event = _waitEvent(id);
+      await NativeWorkManager.enqueue(
+        taskId: id,
+        worker: mkdir('v112_continued'),
+        constraints: const Constraints(
+          iosContinuedProcessing: IosContinuedProcessing(
+              title: 'test', subtitle: 'test', failIfBusy: true),
+        ),
+      );
+      expect((await event)?.success, isTrue);
+    });
+  });
+
   group('v1_5_0 – iOS Live Activity progress filter', () {
     testWidgets(
       'v1_5_0: iosLiveActivity.onProgress(taskId:) receives only that task',

@@ -65,7 +65,7 @@ typedef void (^NWMBGTaskHandler)(BGTask *task);
 /// Registers a handler for an identifier that is only known at run time, such as a
 /// `BGContinuedProcessingTaskRequest` identifier (iOS 26), which may be registered after
 /// launch. `wildcard` is the `Info.plist` entry that permits it, e.g.
-/// `dev.brewkits.native_workmanager.continued.*`; `identifier` must start with the part before
+/// `<bundle id>.continued.*`; `identifier` must start with the part before
 /// the `*`. Registering the same identifier again only replaces its handler. Returns NO, and
 /// logs why, instead of throwing when BGTaskScheduler refuses.
 + (BOOL)registerDynamicIdentifier:(NSString *)identifier

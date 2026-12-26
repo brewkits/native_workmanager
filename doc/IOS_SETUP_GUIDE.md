@@ -51,7 +51,7 @@ You must register the background task identifiers used by the plugin. Open `ios/
   <!-- Used for heavy background tasks (Processing tasks) -->
   <string>dev.brewkits.native_workmanager.task</string>
   <!-- Optional, iOS 26: Constraints.iosContinuedProcessing (BGContinuedProcessingTask) -->
-  <string>dev.brewkits.native_workmanager.continued.*</string>
+  <string>$(PRODUCT_BUNDLE_IDENTIFIER).continued.*</string>
 </array>
 
 <key>UIBackgroundModes</key>
@@ -82,7 +82,7 @@ await NativeWorkManager.enqueue(
 iOS keeps the task running after the user leaves the app and shows its title, subtitle and
 progress in a system Live Activity, where the user can cancel it. Report progress from the
 worker: iOS ends the tasks that show the least progress first. Needs the
-`dev.brewkits.native_workmanager.continued.*` entry above, an app in the foreground at
+`$(PRODUCT_BUNDLE_IDENTIFIER).continued.*` entry above, an app in the foreground at
 `enqueue()`, a one-time trigger without delay, iOS 26 and Xcode 26. When any of these is
 missing the task runs in-process as before; nothing else changes.
 
