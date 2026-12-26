@@ -35,7 +35,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   builds without it.
 
 ### Changed
-- **kmpworkmanager 3.5.0 → 3.5.2** (3.5.1 was folded into 3.5.2). From its release notes, what
+- **kmpworkmanager 3.5.0 → 3.5.2** (3.5.1 was folded into 3.5.2). *Android is on 3.5.2 now; iOS
+  moves when the 3.5.2 framework is attached to this release (until then this entry is not
+  complete for iOS).* From its release notes, what
   reaches this plugin: iOS chains are no longer lost while the queue is reordered, a timeout or
   exception counts as a failed attempt instead of ending the chain, a chain running when the
   app was killed continues at the next launch, and tasks no longer run early, twice or after a

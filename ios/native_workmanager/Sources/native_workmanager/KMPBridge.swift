@@ -40,7 +40,7 @@ public class KMPBridge {
         )
 
         isInitialized = true
-        NativeLogger.d("KMPBridge: Initialized with NativeTaskScheduler from kmpworkmanager v3.5.2")
+        NativeLogger.d("KMPBridge: Initialized with NativeTaskScheduler from kmpworkmanager")
     }
 
     public func reinitialize(diskSpaceBufferMB: Int) {
