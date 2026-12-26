@@ -23,7 +23,7 @@ let package = Package(
         // No third-party dependencies. Uses Apple Archive for ZIP operations.
     ],
     targets: [
-        // KMPWorkManager (kmpworkmanager v3.5.0 for now; 3.5.2 once its zip is attached) as a REMOTE binary target.
+        // KMPWorkManager (kmpworkmanager v3.5.2) as a REMOTE binary target.
         //
         // Must be remote, not a local `path:`, for Swift Package Manager: on a
         // pub.dev install `.pubignore` strips `ios/Frameworks/`, and SPM has no
@@ -42,19 +42,14 @@ let package = Package(
         // release asset: it invalidates this checksum. Keep this URL and the
         // podspec's `prepare_command` URL pointing at the same asset.
         //
-        // RELEASE STEP (3.5.2, needs a Mac): Android is already on kmpworkmanager 3.5.2; iOS
-        // still links the 3.5.0 framework below until the 3.5.2 zip exists. Build it from the
-        // kmpworkmanager v3.5.2 TAG (not HEAD) with `scripts/build-xcframework.sh` in a
-        // `git worktree` at the tag, zip it with the .xcframework at the archive root, attach
-        // the zip to the native_workmanager v1.12.0 release, then point `url` at
-        // releases/download/v1.12.0/ and set `checksum` to
-        // `swift package compute-checksum KMPWorkManager.xcframework.zip` of those exact bytes.
-        // Copy the framework to ios/Frameworks/ too, and change the podspec URL in the same
-        // commit. Until then this stays on the published v1.8.0 asset so SwiftPM keeps working.
+        // kmpworkmanager v3.5.2: built from the kmpworkmanager v3.5.2 TAG (15f4772) with
+        // `scripts/build-xcframework.sh`, zipped with the .xcframework at the archive root
+        // and attached to the native_workmanager v1.12.0 release. The checksum is of those
+        // exact bytes; re-zipping produces a different checksum.
         .binaryTarget(
             name: "KMPWorkManager",
-            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.8.0/KMPWorkManager.xcframework.zip",
-            checksum: "abbb862095ca0bea510cbd2878a83f4657d31186e8262f85c1b51cfda054440e"
+            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.12.0/KMPWorkManager.xcframework.zip",
+            checksum: "42478ee17d2bf56886d4192cdff9b78e08fb4d98a6db2ac7d601d70169c3aeca"
         ),
         // Issue #36: ObjC target that registers BGTask launch handlers in +load,
         // before the app finishes launching. Required because on the Flutter 3.38+
