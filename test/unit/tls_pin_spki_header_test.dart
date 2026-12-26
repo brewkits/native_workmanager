@@ -30,7 +30,8 @@ void main() {
     for (final entry in expected.entries) {
       final match =
           RegExp('${entry.key} = hex\\("([0-9a-f]+)"\\)').firstMatch(src);
-      expect(match, isNotNull, reason: '${entry.key} missing in KMPBridge.swift');
+      expect(match, isNotNull,
+          reason: '${entry.key} missing in KMPBridge.swift');
       expect(match!.group(1), entry.value, reason: entry.key);
     }
   });

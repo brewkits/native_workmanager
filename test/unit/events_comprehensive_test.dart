@@ -113,8 +113,9 @@ void main() {
     test('accepted != throttled', () {
       expect(ScheduleResult.accepted, isNot(ScheduleResult.throttled));
     });
-    test('has exactly 3 values', () {
-      expect(ScheduleResult.values.length, 3);
+    test('has exactly 4 values', () {
+      // deadlineAlreadyPassed: 1.12.0, per-task deadline.
+      expect(ScheduleResult.values.length, 4);
     });
   });
 
