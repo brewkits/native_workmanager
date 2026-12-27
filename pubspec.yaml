@@ -1,6 +1,6 @@
 name: native_workmanager
-description: "Background task scheduling for Flutter — 25+ native workers (HTTP, image, crypto, file), task chains, zero Flutter Engine overhead."
-version: 1.12.1
+description: "Background task scheduler for Flutter (WorkManager & BGTaskScheduler): 25+ native HTTP upload/download, file & crypto workers, task chains, zero engine overhead."
+version: 1.12.2
 homepage: https://github.com/brewkits/native_workmanager
 repository: https://github.com/brewkits/native_workmanager
 issue_tracker: https://github.com/brewkits/native_workmanager/issues
@@ -12,10 +12,18 @@ executables:
 
 topics:
   - background
+  - background-tasks
+  - workmanager
   - networking
   - files
-  - images
-  - cryptography
+
+screenshots:
+  - description: 'Zero Flutter Engine overhead: native Kotlin coroutines & Swift async workers vs spawning a Dart isolate per task.'
+    path: screenshots/architecture_zero_engine.png
+  - description: 'Persistent multi-step DAG task chains (httpDownload -> imageProcess -> httpUpload) with independent retries.'
+    path: screenshots/task_chain_pipeline.png
+  - description: '25+ built-in native workers covering HTTP transfer, EXIF-aware image processing, AES-256-GCM crypto, and scheduling.'
+    path: screenshots/native_workers_overview.png
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
