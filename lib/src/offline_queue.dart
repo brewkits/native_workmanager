@@ -129,8 +129,11 @@ class QueueEntry {
   }
 }
 
-/// A persistent, ordered queue of background tasks that are retried
-/// automatically when network is available.
+/// An ordered queue of background tasks that are retried automatically.
+///
+/// The queue itself lives in memory: entries that have not been enqueued yet
+/// are lost when the app process ends. The task being run is a normal native
+/// task and keeps its own persistence.
 ///
 /// The offline queue is ideal for "best-effort delivery" scenarios:
 /// - Uploading analytics events when connectivity is restored
@@ -207,6 +210,13 @@ class OfflineQueue {
   bool _running = false;
   bool _processing = false;
 
+  /// The slot being processed, and the signal [cancel] uses to end its wait.
+  _QueueSlot? _current;
+  Completer<void>? _interrupt;
+
+  /// How long to wait for a completion event before asking for the task status.
+  static const _statusCheckInterval = Duration(hours: 1);
+
   /// Number of entries currently waiting in the queue.
   int get pendingCount => _pending.length;
 
@@ -260,6 +270,11 @@ class OfflineQueue {
       return (taskId != null && slot.entry.taskId == taskId) ||
           (tag != null && slot.entry.tag == tag);
     });
+    // Wake the processor if it is waiting on one of the removed entries.
+    if (toCancel.any((slot) => identical(slot, _current))) {
+      final interrupt = _interrupt;
+      if (interrupt != null && !interrupt.isCompleted) interrupt.complete();
+    }
     // Fire native cancels after list removal so no further scheduling occurs.
     for (final slot in toCancel) {
       final nativeId = '${id}__${slot.entry.taskId}__${slot.attempt}';
@@ -285,102 +300,135 @@ class OfflineQueue {
     }
 
     final slot = _pending.first;
-    final policy = slot.policy;
-    final entry = slot.entry;
+    final interrupt = Completer<void>();
+    _current = slot;
+    _interrupt = interrupt;
 
-    // Apply delay for retry attempts
-    if (slot.attempt > 0) {
-      final delay = policy.delayFor(slot.attempt - 1);
-      if (delay > Duration.zero) {
-        await Future<void>.delayed(delay);
-      }
-    }
-
-    if (!_running) {
-      _processing = false;
-      return;
-    }
-
-    // Build constraints from policy
-    final constraints = Constraints(
-      requiresNetwork: policy.requiresNetwork,
-      requiresCharging: policy.requiresCharging,
-    );
-
+    // null: the entry was cancelled, or the queue was stopped before it ran.
+    bool? succeeded;
     try {
-      await NativeWorkManager.enqueue(
-        taskId: '${id}__${entry.taskId}__${slot.attempt}',
-        trigger: TaskTrigger.oneTime(),
-        worker: entry.worker,
-        constraints: constraints,
-      );
-
-      // Wait for the task to complete via the events stream.
-      final event = await _awaitEvent(
-        '${id}__${entry.taskId}__${slot.attempt}',
-        timeout: const Duration(hours: 1),
-      );
-
-      if (event?.success == true) {
-        _pending.remove(slot);
-        _processing = false;
-        _scheduleNext();
-        return;
-      }
+      succeeded = await _runSlot(slot, interrupt.future);
     } catch (_) {
       // enqueue itself failed — treat as task failure
+      succeeded = false;
     }
+    _current = null;
+    _interrupt = null;
 
-    // Task failed — retry or dead-letter.
-    //
-    // Re-resolve this slot's position by identity. `cancel()` is synchronous
-    // and mutates `_pending` directly, so it can run while we were awaiting
-    // `_awaitEvent` above (up to an hour) or the retry backoff. Index 0 is
-    // therefore not guaranteed to still be this slot — or to exist at all:
-    //   - queue emptied by cancel  → `_pending[0] = …` threw RangeError
-    //   - head replaced by another → that entry was silently overwritten
-    // The success path above already used identity (`_pending.remove(slot)`);
-    // these two branches now match it.
+    // `cancel()` may have run while we were waiting, so find the slot by
+    // identity rather than assuming it is still at the head.
     final index = _pending.indexOf(slot);
-    if (index == -1) {
-      // Cancelled while in flight — do not retry it and do not dead-letter it.
-      _processing = false;
-      _scheduleNext();
-      return;
-    }
-
-    if (slot.attempt < policy.maxRetries) {
-      // Update attempt counter in-place
-      _pending[index] = _QueueSlot(
-        entry: entry,
-        policy: policy,
-        attempt: slot.attempt + 1,
-      );
-    } else {
-      // Exhausted retries → dead-letter
-      _pending.removeAt(index);
-      _deadLetter.add(slot);
+    if (index != -1 && succeeded != null) {
+      if (succeeded) {
+        _pending.removeAt(index);
+      } else if (slot.attempt < slot.policy.maxRetries) {
+        _pending[index] = _QueueSlot(
+          entry: slot.entry,
+          policy: slot.policy,
+          attempt: slot.attempt + 1,
+        );
+      } else {
+        // Exhausted retries → dead-letter
+        _pending.removeAt(index);
+        _deadLetter.add(slot);
+      }
     }
 
     _processing = false;
     _scheduleNext();
   }
 
-  /// Wait for a specific taskId event on [NativeWorkManager.events].
-  ///
-  /// Returns the event or `null` if [timeout] is exceeded.
-  static Future<TaskEvent?> _awaitEvent(String taskId,
-      {required Duration timeout}) async {
-    try {
-      return await NativeWorkManagerPlatform.instance.events
-          .where((e) => e.taskId == taskId && !e.isStarted)
-          .first
-          .timeout(timeout);
-    } on TimeoutException {
-      return null;
-    } catch (e) {
-      return null;
+  /// Runs one attempt of [slot] and reports whether it succeeded, or null if it
+  /// was cancelled or the queue stopped before it was enqueued.
+  Future<bool?> _runSlot(_QueueSlot slot, Future<void> interrupted) async {
+    final policy = slot.policy;
+
+    // Apply delay for retry attempts
+    if (slot.attempt > 0) {
+      final delay = policy.delayFor(slot.attempt - 1);
+      if (delay > Duration.zero) await _waitFor(delay, interrupted);
     }
+    if (!_running || !_pending.contains(slot)) return null;
+
+    final nativeId = '${id}__${slot.entry.taskId}__${slot.attempt}';
+
+    // Listen before enqueueing: a fast task can finish before enqueue returns.
+    final completion = Completer<TaskEvent>();
+    final subscription = NativeWorkManagerPlatform.instance.events
+        .where((e) => e.taskId == nativeId && !e.isStarted)
+        .listen((e) {
+      if (!completion.isCompleted) completion.complete(e);
+    });
+
+    Future<bool> submit() async {
+      final handler = await NativeWorkManager.enqueue(
+        taskId: nativeId,
+        trigger: TaskTrigger.oneTime(),
+        worker: slot.entry.worker,
+        constraints: Constraints(
+          requiresNetwork: policy.requiresNetwork,
+          requiresCharging: policy.requiresCharging,
+          // The queue owns retries; native retries would multiply them.
+          maxRetries: 0,
+        ),
+      );
+      return handler.scheduleResult == ScheduleResult.accepted;
+    }
+
+    try {
+      if (!await submit()) return false;
+      while (true) {
+        if (!_pending.contains(slot)) {
+          // cancel() ran while we were enqueueing or waiting.
+          NativeWorkManager.cancel(taskId: nativeId).ignore();
+          return null;
+        }
+        await _waitFor(
+          _statusCheckInterval,
+          Future.any<void>([completion.future, interrupted]),
+        );
+        if (completion.isCompleted) return (await completion.future).success;
+        if (!_pending.contains(slot)) continue;
+
+        // No event yet. Waiting for a network for hours is normal for an
+        // offline queue, so only give up on the task if it really is gone.
+        TaskStatus? status;
+        try {
+          status = await NativeWorkManager.getTaskStatus(taskId: nativeId);
+        } catch (_) {
+          status = null;
+        }
+        switch (status) {
+          case TaskStatus.completed:
+            return true;
+          case TaskStatus.failed:
+          case TaskStatus.cancelled:
+            return false;
+          case TaskStatus.pending:
+          case TaskStatus.running:
+          case TaskStatus.paused:
+            break;
+          case null:
+            // Lost: submit it again under the same id, without using a retry.
+            if (!await submit()) return false;
+        }
+      }
+    } finally {
+      unawaited(subscription.cancel());
+    }
+  }
+
+  /// Completes after [duration], or as soon as [until] completes.
+  static Future<void> _waitFor(Duration duration, Future<void> until) {
+    final done = Completer<void>();
+    final timer = Timer(duration, () {
+      if (!done.isCompleted) done.complete();
+    });
+    until.whenComplete(() {
+      timer.cancel();
+      if (!done.isCompleted) done.complete();
+    });
+    return done.future;
   }
 }
 
