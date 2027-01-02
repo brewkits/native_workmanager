@@ -47,88 +47,83 @@ extension NativeWorkmanagerPlugin {
         }
 
         let payload = userInfo as? [String: Any] ?? [:]
-        let source = "fcm"
-        
-        guard let record = RemoteTriggerStore.shared.getRule(source: source) else {
+
+        // A rule may be registered for `fcm`, `apns` or both. On iOS both arrive here.
+        let records = ["fcm", "apns"].compactMap { RemoteTriggerStore.shared.getRule(source: $0) }
+
+        if records.isEmpty {
             if let command = payload["native_wm"] {
-                // No rule is registered, so there is no secret to verify against: this path is
-                // unauthenticated (Android ignores such pushes). Kept for compatibility; loud on purpose.
                 NativeLogger.w("⚠️ Executing UNAUTHENTICATED native_wm command (no remote-trigger rule/secretKey registered).")
-                NativeLogger.d("📡 Processing direct command (Native WM)")
-                Task {
-                    let cmdMap = (command as? [String: Any]) ?? (try? JSONSerialization.jsonObject(with: (command as? String ?? "").data(using: .utf8) ?? Data()) as? [String: Any]) ?? [:]
-                    let success = await CommandProcessor.handleDirectRemoteCommand(command: cmdMap)
-                    completionHandler(success ? .newData : .failed)
-                }
+                runDirectCommand(command, completionHandler: completionHandler)
                 return true
             }
             completionHandler(.noData)
             return false
         }
 
-        // Phase 2: HMAC Verification
-        if let secretKey = record.secretKey {
-            let verdict = RemoteTriggerSignature.verify(
-                payload: payload, secretKey: secretKey, now: Date(),
+        // The mapping each rule has for this payload, if any.
+        let matches: [(value: String, workerClassName: String, workerConfig: [String: Any])?] = records.map { record in
+            var triggerValue: String?
+            if let val = payload[record.payloadKey] {
+                triggerValue = "\(val)"
+            } else if let data = payload["data"] as? [String: Any], let val = data[record.payloadKey] {
+                triggerValue = "\(val)"
+            }
+            guard let val = triggerValue,
+                  let mappingsData = record.workerMappingsJson.data(using: .utf8),
+                  let mappings = try? JSONSerialization.jsonObject(with: mappingsData) as? [String: Any],
+                  let mapping = mappings[val] as? [String: Any],
+                  let workerClassName = mapping["workerClassName"] as? String,
+                  let workerConfig = mapping["workerConfig"] as? [String: Any] else { return nil }
+            return (val, workerClassName, workerConfig)
+        }
+
+        let candidates = zip(records, matches).map { record, match in
+            RemoteTriggerSignature.RuleCandidate(
+                secretKey: record.secretKey,
+                rejectUnsignedCommands: RemoteTriggerStore.shared.rejectsUnsignedCommands(source: record.source),
+                matchesPayload: match != nil)
+        }
+        let command = payload["native_wm"]
+        let decision = RemoteTriggerSignature.decide(rules: candidates, hasCommand: command != nil) { secret in
+            RemoteTriggerSignature.verify(
+                payload: payload, secretKey: secret, now: Date(),
                 nonces: RemoteTriggerSignature.sharedNonces
             ) { legacySignature in
-                verifyHmac(payload: payload, secretKey: secretKey, signature: legacySignature)
+                verifyHmac(payload: payload, secretKey: secret, signature: legacySignature)
             }
-            switch verdict {
-            case .validV2:
-                break
-            case .validLegacy:
-                NativeLogger.w("⚠️ Remote trigger for \(source) used the DEPRECATED v1 signature (no timestamp/nonce, replayable). Switch your backend to v2.")
-            default:
-                NativeLogger.w("⚠️ Remote trigger REJECTED (\(verdict)): invalid signature for \(source)")
-                completionHandler(.failed)
-                return false
-            }
-        } else if payload["native_wm"] != nil {
-            if RemoteTriggerSignature.shouldRejectUnsignedCommand(
-                hasSecret: false, hasNativeWmCommand: true,
-                rejectFlag: RemoteTriggerStore.shared.rejectsUnsignedCommands(source: source)) {
-                NativeLogger.w("⚠️ Unsigned native_wm command REJECTED for \(source) (rejectUnsignedCommands=true).")
-                completionHandler(.failed)
-                return false
-            }
-            NativeLogger.w("⚠️ Unsigned remote command for \(source): no secretKey is set on this rule, so anyone who can deliver a push can run native_wm commands. Set RemoteTriggerRule.secretKey.")
         }
 
-        // Mode 1: Direct Command (Highest priority)
-        if let command = payload["native_wm"] {
-            NativeLogger.d("📡 Processing direct command (Native WM)")
-            Task {
-                let cmdMap = (command as? [String: Any]) ?? (try? JSONSerialization.jsonObject(with: (command as? String ?? "").data(using: .utf8) ?? Data()) as? [String: Any]) ?? [:]
-                let success = await CommandProcessor.handleDirectRemoteCommand(command: cmdMap)
-                completionHandler(success ? .newData : .failed)
+        let legacyWarning = "⚠️ Remote trigger used the DEPRECATED v1 signature (no timestamp/nonce, replayable). Switch your backend to v2."
+        let index: Int
+        switch decision {
+        case .ignore:
+            completionHandler(.noData)
+            return false
+        case .reject(let reason):
+            NativeLogger.w("⚠️ Remote trigger REJECTED (\(reason))")
+            completionHandler(.failed)
+            return false
+        case .runCommand(let signed, let legacy):
+            if legacy { NativeLogger.w(legacyWarning) }
+            if !signed {
+                NativeLogger.w("⚠️ Unsigned remote command: no secretKey is set on the rule, so anyone who can deliver a push can run native_wm commands. Set RemoteTriggerRule.secretKey.")
             }
+            runDirectCommand(command as Any, completionHandler: completionHandler)
             return true
+        case .runMapping(let matched, let legacy):
+            if legacy { NativeLogger.w(legacyWarning) }
+            index = matched
         }
 
-        // Mode 2: Rule-based Mapping
-        var triggerValue: String?
-        if let val = payload[record.payloadKey] {
-            triggerValue = "\(val)"
-        } else if let data = payload["data"] as? [String: Any], let val = data[record.payloadKey] {
-            triggerValue = "\(val)"
-        }
-
-        guard let val = triggerValue else {
+        guard let match = matches[index] else {
             completionHandler(.noData)
             return false
         }
-
-        NativeLogger.d("📡 Processing remote trigger: \(source) (mapped via \(record.payloadKey))")
-
-        guard let mappingsData = record.workerMappingsJson.data(using: .utf8),
-              let mappings = try? JSONSerialization.jsonObject(with: mappingsData) as? [String: Any],
-              let mapping = mappings[val] as? [String: Any],
-              let workerClassName = mapping["workerClassName"] as? String,
-              let workerConfig = mapping["workerConfig"] as? [String: Any] else {
-            completionHandler(.noData)
-            return false
-        }
+        let val = match.value
+        let workerClassName = match.workerClassName
+        let workerConfig = match.workerConfig
+        NativeLogger.d("📡 Processing remote trigger: \(records[index].source) (mapped via \(records[index].payloadKey))")
 
         let substitutedConfig = CommandProcessor.substituteTemplates(in: workerConfig, with: payload)
         let taskId = "remote_\(val)_\(UUID().uuidString.prefix(8))"
@@ -145,6 +140,17 @@ extension NativeWorkmanagerPlugin {
         }
 
         return true
+    }
+
+    private static func runDirectCommand(_ command: Any,
+                                         completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard #available(iOS 13.0, *) else { return }
+        NativeLogger.d("📡 Processing direct command (Native WM)")
+        Task {
+            let cmdMap = (command as? [String: Any]) ?? (try? JSONSerialization.jsonObject(with: (command as? String ?? "").data(using: .utf8) ?? Data()) as? [String: Any]) ?? [:]
+            let success = await CommandProcessor.handleDirectRemoteCommand(command: cmdMap)
+            completionHandler(success ? .newData : .failed)
+        }
     }
 
     private static func verifyHmac(payload: [String: Any], secretKey: String, signature: String) -> Bool {

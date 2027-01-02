@@ -73,3 +73,55 @@ final class RemoteTriggerSignatureTests: XCTestCase {
         XCTAssertFalse(f(false, false, true))
     }
 }
+
+/// A rule with a secret must not be bypassed, whichever source it was registered for.
+@available(iOS 13.0, *)
+final class RemoteTriggerDecisionTests: XCTestCase {
+    private typealias Rule = RemoteTriggerSignature.RuleCandidate
+
+    private func rule(_ secret: String?, reject: Bool = false, matches: Bool = true) -> Rule {
+        Rule(secretKey: secret, rejectUnsignedCommands: reject, matchesPayload: matches)
+    }
+
+    func testSecretRuleRejectsUnsignedCommandEvenBesideAnOpenRule() {
+        let decision = RemoteTriggerSignature.decide(
+            rules: [rule(nil), rule("s")], hasCommand: true) { _ in .invalid }
+        XCTAssertEqual(decision, .reject("invalid"))
+    }
+
+    func testValidSignatureRunsCommand() {
+        let decision = RemoteTriggerSignature.decide(
+            rules: [rule("s")], hasCommand: true) { _ in .validV2 }
+        XCTAssertEqual(decision, .runCommand(signed: true, legacy: false))
+    }
+
+    func testMappingRunsTheRuleThatVerified() {
+        let decision = RemoteTriggerSignature.decide(
+            rules: [rule("a"), rule("b")], hasCommand: false) { $0 == "b" ? .validV2 : .invalid }
+        XCTAssertEqual(decision, .runMapping(index: 1, legacy: false))
+    }
+
+    func testSharedSecretIsVerifiedOnce() {
+        var calls = 0
+        _ = RemoteTriggerSignature.decide(rules: [rule("s"), rule("s")], hasCommand: true) { _ in
+            calls += 1
+            return .invalid
+        }
+        XCTAssertEqual(calls, 1)
+    }
+
+    func testOpenRulesKeepTheOptInRejection() {
+        XCTAssertEqual(
+            RemoteTriggerSignature.decide(rules: [rule(nil)], hasCommand: true) { _ in .invalid },
+            .runCommand(signed: false, legacy: false))
+        XCTAssertEqual(
+            RemoteTriggerSignature.decide(rules: [rule(nil), rule(nil, reject: true)], hasCommand: true) { _ in .invalid },
+            .reject("unsigned command"))
+    }
+
+    func testNoMatchingMappingIsIgnored() {
+        let decision = RemoteTriggerSignature.decide(
+            rules: [rule("s", matches: false)], hasCommand: false) { _ in .invalid }
+        XCTAssertEqual(decision, .ignore)
+    }
+}

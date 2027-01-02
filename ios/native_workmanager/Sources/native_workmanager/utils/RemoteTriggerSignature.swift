@@ -23,6 +23,63 @@ enum RemoteTriggerSignature {
 
     static let sharedNonces = NonceStore(defaults: .standard)
 
+    /// What an incoming push needs to know about one registered rule.
+    struct RuleCandidate {
+        let secretKey: String?
+        let rejectUnsignedCommands: Bool
+        /// The rule has a mapping for the trigger value in this payload.
+        let matchesPayload: Bool
+    }
+
+    enum Decision: Equatable {
+        /// Run the `native_wm` command. `signed` is false when no rule has a secret.
+        case runCommand(signed: Bool, legacy: Bool)
+        /// Run the mapping of the rule at this index.
+        case runMapping(index: Int, legacy: Bool)
+        case reject(String)
+        case ignore
+    }
+
+    /// Chooses what a push may do when there is a rule for `fcm`, for `apns`, or both.
+    ///
+    /// iOS cannot tell which of the two delivered a push, and the sender controls the
+    /// payload, so a rule with a secret is never bypassed through one without.
+    /// `verify` is called at most once per distinct secret (a valid v2 signature consumes
+    /// its nonce).
+    static func decide(rules: [RuleCandidate], hasCommand: Bool,
+                       verify: (String) -> Verdict) -> Decision {
+        let relevant = hasCommand ? Array(rules.indices) : rules.indices.filter { rules[$0].matchesPayload }
+        if relevant.isEmpty { return .ignore }
+
+        let secured = relevant.filter { rules[$0].secretKey != nil }
+        if secured.isEmpty {
+            if hasCommand {
+                return rules.contains { $0.rejectUnsignedCommands }
+                    ? .reject("unsigned command") : .runCommand(signed: false, legacy: false)
+            }
+            return .runMapping(index: relevant[0], legacy: false)
+        }
+
+        var tried: [String] = []
+        var failure = Verdict.invalid
+        for index in secured {
+            guard let secret = rules[index].secretKey, !tried.contains(secret) else { continue }
+            tried.append(secret)
+            let verdict = verify(secret)
+            switch verdict {
+            case .validV2, .validLegacy:
+                let legacy = verdict == .validLegacy
+                return hasCommand ? .runCommand(signed: true, legacy: legacy)
+                                  : .runMapping(index: index, legacy: legacy)
+            case .stale, .replayed:
+                return .reject("\(verdict)")
+            case .invalid:
+                failure = verdict
+            }
+        }
+        return .reject("\(failure)")
+    }
+
     static func verify(payload: [String: Any], secretKey: String, now: Date,
                        nonces: NonceStore,
                        legacyVerifier: (String) -> Bool) -> Verdict {
