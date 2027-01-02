@@ -104,7 +104,8 @@ private fun applyRemoteConfigMiddleware(
 
 private fun applyHeaderMiddleware(workerConfig: JSONObject, mwConfig: JSONObject): Boolean {
     val url = workerConfig.optString("url", null) ?: return false
-    val pattern = mwConfig.optString("urlPattern", null)
+    // Dart sends an unset pattern as JSON null, which optString() reads as "null".
+    val pattern = if (mwConfig.isNull("urlPattern")) null else mwConfig.optString("urlPattern")
     
     // Check if URL matches pattern (if provided)
     if (pattern != null && !Regex(pattern).containsMatchIn(url)) {
