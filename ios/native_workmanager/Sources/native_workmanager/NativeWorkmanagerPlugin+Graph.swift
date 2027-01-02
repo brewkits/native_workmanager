@@ -27,8 +27,8 @@ extension NativeWorkmanagerPlugin {
             let workerClassName = nodeData["workerClassName"] as? String ?? ""
             let workerConfigRaw = nodeData["workerConfig"] as? [String: Any] ?? [:]
 
-            // Apply middleware (Phase 2)
-            let workerConfig = NativeWorkmanagerPlugin.applyMiddleware(workerClassName: workerClassName, config: workerConfigRaw)
+            // Middleware is applied by executeWorkerSync when the node runs.
+            let workerConfig = workerConfigRaw
 
             let dependsOn = nodeData["dependsOn"] as? [String] ?? []
             let constraints = nodeData["constraints"] as? [String: Any]

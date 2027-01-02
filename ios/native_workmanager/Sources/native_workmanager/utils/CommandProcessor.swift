@@ -147,7 +147,9 @@ enum CommandProcessor {
 
     static func executeWorkerStateless(taskId: String,
                                       workerClassName: String,
-                                      workerConfig: [String: Any]) async -> Bool {
+                                      workerConfig rawConfig: [String: Any]) async -> Bool {
+        let workerConfig = NativeWorkmanagerPlugin.applyMiddleware(
+            workerClassName: workerClassName, config: rawConfig)
         if workerClassName.contains("HttpDownloadWorker") {
             return await withCheckedContinuation { continuation in
                 BackgroundSessionManager.shared.download(

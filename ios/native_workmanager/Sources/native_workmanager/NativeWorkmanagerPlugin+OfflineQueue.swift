@@ -94,7 +94,8 @@ extension NativeWorkmanagerPlugin {
             return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
                 BackgroundSessionManager.shared.download(
                     taskId: entry.taskId,
-                    config: workerConfig
+                    config: NativeWorkmanagerPlugin.applyMiddleware(
+                        workerClassName: entry.workerClassName, config: workerConfig)
                 ) { result in
                     switch result {
                     case .success: continuation.resume(returning: true)

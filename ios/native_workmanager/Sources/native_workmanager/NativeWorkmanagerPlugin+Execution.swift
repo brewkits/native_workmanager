@@ -447,6 +447,11 @@ extension NativeWorkmanagerPlugin {
 
         emitTaskStarted(taskId: taskId, workerType: workerClassName)
 
+        // Header and remote-config middleware. Applied when the task runs, so every path
+        // that ends here gets it and added headers are not written into stored task configs.
+        let effectiveConfig = NativeWorkmanagerPlugin.applyMiddleware(
+            workerClassName: workerClassName, config: workerConfig)
+
         let totalAttempts = 1 + max(0, retryConfig.maxRetries)
         var delayMs = retryConfig.initialDelayMs
         var lastResult: WorkerResult = .failure(message: "No attempt made")
@@ -480,7 +485,7 @@ extension NativeWorkmanagerPlugin {
             lastResult = await _executeWorker(
                 taskId: taskId,
                 workerClassName: workerClassName,
-                workerConfig: workerConfig,
+                workerConfig: effectiveConfig,
                 qos: qos,
                 shouldEmitEvent: false,
                 preMintedExecutionId: attempt == 1 ? preMintedExecutionId : nil
