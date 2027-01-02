@@ -11,6 +11,7 @@ class _Platform extends MethodChannelNativeWorkManager {
   final enqueued = <String>[];
   final cancelled = <String>[];
   TaskStatus? status = TaskStatus.pending;
+  bool statusThrows = false;
 
   /// Runs inside enqueue, before it returns.
   void Function(String taskId)? onEnqueue;
@@ -50,7 +51,8 @@ class _Platform extends MethodChannelNativeWorkManager {
   }
 
   @override
-  Future<TaskStatus?> getTaskStatus({required String taskId}) async => status;
+  Future<TaskStatus?> getTaskStatus({required String taskId}) async =>
+      statusThrows ? throw StateError('channel') : status;
 
   @override
   Future<void> cancel({required String taskId}) async => cancelled.add(taskId);
@@ -105,6 +107,15 @@ void main() {
       queue.enqueue(_entry('a'));
       async.elapse(const Duration(hours: 1, seconds: 1));
       expect(platform.enqueued, ['q__a__0', 'q__a__0']);
+    });
+  });
+
+  test('status query fails: keep waiting, do not replace the task', () {
+    run((async, platform, queue) {
+      platform.statusThrows = true;
+      queue.enqueue(_entry('a'));
+      async.elapse(const Duration(hours: 3));
+      expect(platform.enqueued, ['q__a__0']);
     });
   });
 

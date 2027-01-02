@@ -392,11 +392,12 @@ class OfflineQueue {
 
         // No event yet. Waiting for a network for hours is normal for an
         // offline queue, so only give up on the task if it really is gone.
-        TaskStatus? status;
+        final TaskStatus? status;
         try {
           status = await NativeWorkManager.getTaskStatus(taskId: nativeId);
         } catch (_) {
-          status = null;
+          // Unknown is not lost: submitting again would replace a running task.
+          continue;
         }
         switch (status) {
           case TaskStatus.completed:
