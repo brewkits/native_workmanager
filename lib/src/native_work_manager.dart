@@ -2679,6 +2679,7 @@ class NativeWorkManager {
         (key, worker) => MapEntry(key, resolveWorkerForWire(worker).$1),
       ),
       secretKey: rule.secretKey,
+      rejectUnsignedCommands: rule.rejectUnsignedCommands,
     );
     return NativeWorkManagerPlatform.instance.registerRemoteTrigger(
       source: source,
