@@ -23,7 +23,7 @@ let package = Package(
         // No third-party dependencies. Uses Apple Archive for ZIP operations.
     ],
     targets: [
-        // KMPWorkManager (kmpworkmanager v3.5.2) as a REMOTE binary target.
+        // KMPWorkManager (kmpworkmanager v3.5.3) as a REMOTE binary target.
         //
         // Must be remote, not a local `path:`, for Swift Package Manager: on a
         // pub.dev install `.pubignore` strips `ios/Frameworks/`, and SPM has no
@@ -42,14 +42,14 @@ let package = Package(
         // release asset: it invalidates this checksum. Keep this URL and the
         // podspec's `prepare_command` URL pointing at the same asset.
         //
-        // kmpworkmanager v3.5.2: built from the kmpworkmanager v3.5.2 TAG (15f4772) with
+        // kmpworkmanager v3.5.3: built from the kmpworkmanager v3.5.3 TAG (438622b) with
         // `scripts/build-xcframework.sh`, zipped with the .xcframework at the archive root
-        // and attached to the native_workmanager v1.12.0 release. The checksum is of those
+        // and attached to the native_workmanager v1.12.2 release. The checksum is of those
         // exact bytes; re-zipping produces a different checksum.
         .binaryTarget(
             name: "KMPWorkManager",
-            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.12.0/KMPWorkManager.xcframework.zip",
-            checksum: "42478ee17d2bf56886d4192cdff9b78e08fb4d98a6db2ac7d601d70169c3aeca"
+            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.12.2/KMPWorkManager.xcframework.zip",
+            checksum: "a91f831a2f98feb667f3f196ea472841922381d9b70bff91734eff6b069a7e2a"
         ),
         // Issue #36: ObjC target that registers BGTask launch handlers in +load,
         // before the app finishes launching. Required because on the Flutter 3.38+
