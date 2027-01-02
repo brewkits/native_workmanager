@@ -78,12 +78,13 @@ Avoid monolithic background tasks. Break multi-step operations into modular, iso
 If step 2 fails, only step 2 retries. Output data from previous steps is automatically piped using `{{taskId.key}}`:
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager
     .beginWith(TaskRequest(
       id: 'download_raw',
       worker: NativeWorker.httpDownload(
         url: 'https://cdn.example.com/raw_photo.jpg',
-        savePath: '/tmp/raw_photo.jpg',
+        savePath: '${dir.path}/raw_photo.jpg',
       ),
       constraints: const Constraints(requiresNetwork: true),
     ))
@@ -91,7 +92,7 @@ await NativeWorkManager
       id: 'compress_photo',
       worker: NativeWorker.imageProcess(
         inputPath: '{{download_raw.filePath}}', // Piped from step 1
-        outputPath: '/tmp/optimized.jpg',
+        outputPath: '${dir.path}/optimized.jpg',
         maxWidth: 1080,
         quality: 85,
       ),
@@ -112,18 +113,19 @@ await NativeWorkManager
 When steps can run concurrently before merging:
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 final graph = TaskGraph(id: 'multi_part_export')
   ..add(TaskNode(
     id: 'part_a',
-    worker: NativeWorker.httpDownload(url: 'https://cdn.com/a.bin', savePath: '/tmp/a.bin'),
+    worker: NativeWorker.httpDownload(url: 'https://cdn.com/a.bin', savePath: '${dir.path}/a.bin'),
   ))
   ..add(TaskNode(
     id: 'part_b',
-    worker: NativeWorker.httpDownload(url: 'https://cdn.com/b.bin', savePath: '/tmp/b.bin'),
+    worker: NativeWorker.httpDownload(url: 'https://cdn.com/b.bin', savePath: '${dir.path}/b.bin'),
   ))
   ..add(TaskNode(
     id: 'merge_and_upload',
-    worker: NativeWorker.httpUpload(url: 'https://api.com/submit', filePath: '/tmp/a.bin'),
+    worker: NativeWorker.httpUpload(url: 'https://api.com/submit', filePath: '${dir.path}/a.bin'),
     dependsOn: ['part_a', 'part_b'], // Runs only after both A and B complete
   ));
 

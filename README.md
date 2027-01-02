@@ -25,14 +25,17 @@
 
 ```dart
 // Download → resize → upload — survives app kill, device reboot, low memory
+// Needs path_provider (flutter pub add path_provider): workers only accept paths
+// inside your app's own directories.
+final dir = await getApplicationDocumentsDirectory();
 await NativeWorkManager
   .beginWith(TaskRequest(id: 'dl',
-    worker: NativeWorker.httpDownload(url: photoUrl, savePath: '/tmp/raw.jpg')))
+    worker: NativeWorker.httpDownload(url: photoUrl, savePath: '${dir.path}/raw.jpg')))
   .then(TaskRequest(id: 'resize',
-    worker: NativeWorker.imageProcess(inputPath: '/tmp/raw.jpg',
-      outputPath: '/tmp/thumb.jpg', maxWidth: 512)))
+    worker: NativeWorker.imageProcess(inputPath: '${dir.path}/raw.jpg',
+      outputPath: '${dir.path}/thumb.jpg', maxWidth: 512)))
   .then(TaskRequest(id: 'upload',
-    worker: NativeWorker.httpUpload(url: uploadUrl, filePath: '/tmp/thumb.jpg')))
+    worker: NativeWorker.httpUpload(url: uploadUrl, filePath: '${dir.path}/thumb.jpg')))
   .named('photo-pipeline')
   .enqueue();
 ```
@@ -197,11 +200,12 @@ which per-request pinning can't reach there.
 `enqueue()` returns a `TaskHandler` that streams progress and completion events for that specific task — no manual filtering required.
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 final handler = await NativeWorkManager.enqueue(
   taskId: 'big-download',
   worker: NativeWorker.httpDownload(
     url: 'https://cdn.example.com/video.mp4',
-    savePath: '/tmp/video.mp4',
+    savePath: '${dir.path}/video.mp4',
   ),
 );
 
@@ -228,19 +232,20 @@ TaskProgressCard(handler: handler, title: 'Downloading video')
 Chain workers into persistent pipelines. Each step only runs when the previous one succeeds, and the entire chain survives app kills and device reboots (SQLite-backed state).
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager
   .beginWith(TaskRequest(
     id: 'download',
     worker: NativeWorker.httpDownload(
       url: 'https://cdn.example.com/report.pdf',
-      savePath: '/tmp/report.pdf',
+      savePath: '${dir.path}/report.pdf',
     ),
   ))
   .then(TaskRequest(
     id: 'encrypt',
     worker: NativeWorker.cryptoEncrypt(
-      inputPath: '/tmp/report.pdf',
-      outputPath: '/tmp/report.enc',
+      inputPath: '${dir.path}/report.pdf',
+      outputPath: '${dir.path}/report.enc',
       password: vaultKey,
     ),
   ))
@@ -248,7 +253,7 @@ await NativeWorkManager
     id: 'upload',
     worker: NativeWorker.httpUpload(
       url: 'https://vault.example.com/store',
-      filePath: '/tmp/report.enc',
+      filePath: '${dir.path}/report.enc',
     ),
   ))
   .named('secure-report-pipeline')
@@ -475,11 +480,12 @@ See [Migration Guide](doc/MIGRATION_GUIDE.md) for a step-by-step walkthrough.
 <summary><strong>Resumable large file download</strong></summary>
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager.enqueue(
   taskId: 'download-dataset',
   worker: NativeWorker.httpDownload(
     url: 'https://data.example.com/dataset.zip',
-    savePath: '/tmp/dataset.zip',
+    savePath: '${dir.path}/dataset.zip',
     headers: {'Authorization': 'Bearer $token'},
     allowResume: true,
   ),
@@ -492,12 +498,13 @@ await NativeWorkManager.enqueue(
 <summary><strong>Encrypt &amp; upload sensitive file</strong></summary>
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager
   .beginWith(TaskRequest(
     id: 'encrypt',
     worker: NativeWorker.cryptoEncrypt(
       inputPath: '/documents/report.pdf',
-      outputPath: '/tmp/report.enc',
+      outputPath: '${dir.path}/report.enc',
       password: securePassword,
     ),
   ))
@@ -505,7 +512,7 @@ await NativeWorkManager
     id: 'upload',
     worker: NativeWorker.httpUpload(
       url: 'https://vault.example.com/store',
-      filePath: '/tmp/report.enc',
+      filePath: '${dir.path}/report.enc',
     ),
   ))
   .named('secure-backup')
@@ -536,12 +543,13 @@ await NativeWorkManager.enqueue(
 <summary><strong>Photo backup pipeline</strong></summary>
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager
   .beginWith(TaskRequest(
     id: 'compress',
     worker: NativeWorker.imageProcess(
       inputPath: photoPath,
-      outputPath: '/tmp/photo_compressed.jpg',
+      outputPath: '${dir.path}/photo_compressed.jpg',
       maxWidth: 1920,
       quality: 85,
     ),
@@ -550,7 +558,7 @@ await NativeWorkManager
     id: 'upload',
     worker: NativeWorker.httpUpload(
       url: 'https://backup.example.com/upload',
-      filePath: '/tmp/photo_compressed.jpg',
+      filePath: '${dir.path}/photo_compressed.jpg',
     ),
   ))
   .named('photo-backup')

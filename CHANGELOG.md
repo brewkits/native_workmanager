@@ -18,6 +18,8 @@ No behaviour changes.
   plugin does not use.
 
 ### Documentation
+- Code examples no longer save files under `/tmp`, which the iOS workers reject (`File path
+  outside app sandbox`). They now use the app documents directory from `path_provider`.
 - Updated pub.dev metadata: refined description with `WorkManager`, `BGTaskScheduler`, and HTTP upload/download keywords; replaced `images` and `cryptography` topics with `background-tasks` and `workmanager`; added 3 architecture and capability screenshots for `has:screenshot`.
 
 ## [1.12.1] - 2026-12-26

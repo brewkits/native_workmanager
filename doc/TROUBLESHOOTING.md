@@ -331,21 +331,22 @@ await NativeWorkManager.cancel(taskId: 'myChain');
 ### Recommended chain patterns
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 // ✅ Good: short steps that finish quickly
 await NativeWorkManager.beginWith(
   TaskRequest(id: 'step-a', worker: HttpRequestWorker(url: apiUrl)),
 ).then(
-  TaskRequest(id: 'step-b', worker: FileCompressionWorker(sourcePath: '/tmp/data')),
+  TaskRequest(id: 'step-b', worker: FileCompressionWorker(sourcePath: '${dir.path}/data')),
 ).enqueue();
 
 // ⚠️ Risky on iOS: long-running step in a chain
 await NativeWorkManager.beginWith(
   TaskRequest(
     id: 'big-download',
-    worker: HttpDownloadWorker(url: largeFileUrl, savePath: '/tmp/file.zip'),
+    worker: HttpDownloadWorker(url: largeFileUrl, savePath: '${dir.path}/file.zip'),
   ),
 ).then(
-  TaskRequest(id: 'extract', worker: FileDecompressionWorker(zipPath: '/tmp/file.zip')),
+  TaskRequest(id: 'extract', worker: FileDecompressionWorker(zipPath: '${dir.path}/file.zip')),
 ).enqueue();
 // → Use useBackgroundSession: true for the download step on iOS
 ```

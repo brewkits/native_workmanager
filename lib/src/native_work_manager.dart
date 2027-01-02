@@ -1958,12 +1958,13 @@ class NativeWorkManager {
   /// ## Basic Sequential Chain (A → B → C)
   ///
   /// ```dart
+  /// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
   /// await NativeWorkManager.beginWith(
   ///   TaskRequest(
   ///     id: 'download',
   ///     worker: NativeWorker.httpDownload(
   ///       url: 'https://example.com/video.mp4',
-  ///       savePath: '/tmp/video.mp4',
+  ///       savePath: '${dir.path}/video.mp4',
   ///     ),
   ///   ),
   /// )
@@ -1971,14 +1972,14 @@ class NativeWorkManager {
   ///   id: 'process',
   ///   worker: DartWorker(
   ///     callbackId: 'processVideo',
-  ///     input: {'path': '/tmp/video.mp4'},
+  ///     input: {'path': '${dir.path}/video.mp4'},
   ///   ),
   /// ))
   /// .then(TaskRequest(
   ///   id: 'upload',
   ///   worker: NativeWorker.httpUpload(
   ///     url: 'https://api.example.com/videos',
-  ///     filePath: '/tmp/processed_video.mp4',
+  ///     filePath: '${dir.path}/processed_video.mp4',
   ///   ),
   /// ))
   /// .enqueue();
@@ -2115,27 +2116,28 @@ class NativeWorkManager {
   /// ## Example - Parallel Download then Process
   ///
   /// ```dart
+  /// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
   /// await NativeWorkManager.beginWithAll([
   ///   // These 3 downloads run in parallel
   ///   TaskRequest(
   ///     id: 'download-file1',
   ///     worker: NativeWorker.httpDownload(
   ///       url: 'https://cdn.example.com/file1.zip',
-  ///       savePath: '/tmp/file1.zip',
+  ///       savePath: '${dir.path}/file1.zip',
   ///     ),
   ///   ),
   ///   TaskRequest(
   ///     id: 'download-file2',
   ///     worker: NativeWorker.httpDownload(
   ///       url: 'https://cdn.example.com/file2.zip',
-  ///       savePath: '/tmp/file2.zip',
+  ///       savePath: '${dir.path}/file2.zip',
   ///     ),
   ///   ),
   ///   TaskRequest(
   ///     id: 'download-file3',
   ///     worker: NativeWorker.httpDownload(
   ///       url: 'https://cdn.example.com/file3.zip',
-  ///       savePath: '/tmp/file3.zip',
+  ///       savePath: '${dir.path}/file3.zip',
   ///     ),
   ///   ),
   /// ])
@@ -2150,6 +2152,7 @@ class NativeWorkManager {
   /// ## Example - Multi-Source Data Fetch
   ///
   /// ```dart
+  /// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
   /// await NativeWorkManager.beginWithAll([
   ///   TaskRequest(
   ///     id: 'fetch-api1',
@@ -2181,7 +2184,7 @@ class NativeWorkManager {
   ///   id: 'upload-results',
   ///   worker: NativeWorker.httpUpload(
   ///     url: 'https://api.example.com/results',
-  ///     filePath: '/tmp/aggregated.json',
+  ///     filePath: '${dir.path}/aggregated.json',
   ///   ),
   /// ))
   /// .enqueue();
