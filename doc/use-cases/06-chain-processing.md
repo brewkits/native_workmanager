@@ -33,6 +33,7 @@ Use `NativeWorkManager.beginWith()` to create task chains with sequential and pa
 ```dart
 import 'package:flutter/material.dart';
 import 'package:native_workmanager/native_workmanager.dart';
+import 'package:path_provider/path_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -68,13 +69,14 @@ Future<bool> aggregateWorker(Map<String, dynamic>? input) async {
 /// Example 1: Simple Sequential Chain
 class SimpleChain {
   static Future<void> execute() async {
+    final dir = await getApplicationDocumentsDirectory(); // package:path_provider
     await NativeWorkManager.beginWith(
       // Step 1: Download
       TaskRequest(
         id: 'download',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/data.json',
-          savePath: '/tmp/data.json',
+          savePath: '${dir.path}/data.json',
         ),
       ),
     )
@@ -84,7 +86,7 @@ class SimpleChain {
         id: 'process',
         worker: DartWorker(
           callbackId: 'processImage',
-          input: {'image_path': '/tmp/data.json'},
+          input: {'image_path': '${dir.path}/data.json'},
         ),
       ),
     )
@@ -94,7 +96,7 @@ class SimpleChain {
         id: 'upload',
         worker: NativeWorker.httpUpload(
           url: 'https://api.example.com/results',
-          filePath: '/tmp/processed.json',
+          filePath: '${dir.path}/processed.json',
         ),
       ),
     )
@@ -109,27 +111,28 @@ class SimpleChain {
 /// Example 2: Parallel Downloads → Sequential Processing
 class ParallelToSequential {
   static Future<void> execute() async {
+    final dir = await getApplicationDocumentsDirectory(); // package:path_provider
     await NativeWorkManager.beginWithAll([
       // Parallel: Download 3 files simultaneously
       TaskRequest(
         id: 'download-1',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/file1.jpg',
-          savePath: '/tmp/file1.jpg',
+          savePath: '${dir.path}/file1.jpg',
         ),
       ),
       TaskRequest(
         id: 'download-2',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/file2.jpg',
-          savePath: '/tmp/file2.jpg',
+          savePath: '${dir.path}/file2.jpg',
         ),
       ),
       TaskRequest(
         id: 'download-3',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/file3.jpg',
-          savePath: '/tmp/file3.jpg',
+          savePath: '${dir.path}/file3.jpg',
         ),
       ),
     ])
@@ -139,7 +142,7 @@ class ParallelToSequential {
         id: 'process-1',
         worker: DartWorker(
           callbackId: 'processImage',
-          input: {'image_path': '/tmp/file1.jpg'},
+          input: {'image_path': '${dir.path}/file1.jpg'},
         ),
       ),
     )
@@ -149,7 +152,7 @@ class ParallelToSequential {
         id: 'process-2',
         worker: DartWorker(
           callbackId: 'processImage',
-          input: {'image_path': '/tmp/file2.jpg'},
+          input: {'image_path': '${dir.path}/file2.jpg'},
         ),
       ),
     )
@@ -159,7 +162,7 @@ class ParallelToSequential {
         id: 'process-3',
         worker: DartWorker(
           callbackId: 'processImage',
-          input: {'image_path': '/tmp/file3.jpg'},
+          input: {'image_path': '${dir.path}/file3.jpg'},
         ),
       ),
     )
@@ -169,21 +172,21 @@ class ParallelToSequential {
         id: 'upload-1',
         worker: NativeWorker.httpUpload(
           url: 'https://api.example.com/upload',
-          filePath: '/tmp/file1-processed.jpg',
+          filePath: '${dir.path}/file1-processed.jpg',
         ),
       ),
       TaskRequest(
         id: 'upload-2',
         worker: NativeWorker.httpUpload(
           url: 'https://api.example.com/upload',
-          filePath: '/tmp/file2-processed.jpg',
+          filePath: '${dir.path}/file2-processed.jpg',
         ),
       ),
       TaskRequest(
         id: 'upload-3',
         worker: NativeWorker.httpUpload(
           url: 'https://api.example.com/upload',
-          filePath: '/tmp/file3-processed.jpg',
+          filePath: '${dir.path}/file3-processed.jpg',
         ),
       ),
     ])
@@ -208,13 +211,14 @@ class ParallelToSequential {
 /// ```
 class DiamondChain {
   static Future<void> execute() async {
+    final dir = await getApplicationDocumentsDirectory(); // package:path_provider
     await NativeWorkManager.beginWith(
       // Step 1: Download source data
       TaskRequest(
         id: 'download-source',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/source.json',
-          savePath: '/tmp/source.json',
+          savePath: '${dir.path}/source.json',
         ),
       ),
     )
@@ -256,6 +260,7 @@ class DiamondChain {
 /// Example 4: Error Handling Chain
 class ErrorHandlingChain {
   static Future<void> execute() async {
+    final dir = await getApplicationDocumentsDirectory(); // package:path_provider
     // Monitor chain progress
     NativeWorkManager.events.listen((event) {
       if (event.taskId.contains('error-chain')) {
@@ -273,7 +278,7 @@ class ErrorHandlingChain {
         id: 'error-chain-download',
         worker: NativeWorker.httpDownload(
           url: 'https://api.example.com/data.json',
-          savePath: '/tmp/data.json',
+          savePath: '${dir.path}/data.json',
         ),
       ),
     )
@@ -282,7 +287,7 @@ class ErrorHandlingChain {
         id: 'error-chain-process',
         worker: DartWorker(
           callbackId: 'processImage',
-          input: {'file': '/tmp/data.json'},
+          input: {'file': '${dir.path}/data.json'},
         ),
       ),
     )
@@ -291,7 +296,7 @@ class ErrorHandlingChain {
         id: 'error-chain-upload',
         worker: NativeWorker.httpUpload(
           url: 'https://api.example.com/results',
-          filePath: '/tmp/processed.json',
+          filePath: '${dir.path}/processed.json',
         ),
       ),
     )
@@ -395,12 +400,13 @@ comment for its exact output keys (e.g. `NativeWorker.httpDownload` is configure
 `savePath` but reports its result under `filePath`).
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager.beginWith(
   TaskRequest(
     id: 'download-source',
     worker: NativeWorker.httpDownload(
       url: 'https://api.example.com/source.zip',
-      savePath: '/tmp/source.zip',
+      savePath: '${dir.path}/source.zip',
     ),
   ),
 )
@@ -409,7 +415,7 @@ await NativeWorkManager.beginWith(
     id: 'extract',
     worker: NativeWorker.fileDecompress(
       zipPath: '{{download-source.filePath}}', // ← download's reported output path
-      targetDir: '/tmp/extracted/',
+      targetDir: '${dir.path}/extracted/',
     ),
   ),
 )
@@ -424,7 +430,7 @@ Two resolution modes, depending on where the placeholder sits in the string:
   what lets a placeholder target a numeric or boolean config field, such as feeding an
   image worker's `originalWidth` output straight into the next step's `maxWidth` input.
 - **Partial-match** — a placeholder embedded inside a larger string (e.g.
-  `'/tmp/{{download-source.filePath}}.bak'`) is interpolated as a string, same as
+  `'{{download-source.filePath}}.bak'`) is interpolated as a string, same as
   before.
 
 If a step has multiple parallel tasks, each task's output is namespaced under its own

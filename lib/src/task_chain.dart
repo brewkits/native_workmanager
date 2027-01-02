@@ -12,11 +12,12 @@ import 'worker.dart';
 /// ## Basic Usage
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// final downloadTask = TaskRequest(
 ///   id: 'download-file',
 ///   worker: NativeWorker.httpDownload(
 ///     url: 'https://cdn.example.com/data.zip',
-///     savePath: '/tmp/data.zip',
+///     savePath: '${dir.path}/data.zip',
 ///   ),
 /// );
 ///
@@ -34,11 +35,12 @@ import 'worker.dart';
 /// ## With Constraints
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// final uploadTask = TaskRequest(
 ///   id: 'upload-results',
 ///   worker: NativeWorker.httpUpload(
 ///     url: 'https://api.example.com/results',
-///     filePath: '/tmp/results.json',
+///     filePath: '${dir.path}/results.json',
 ///   ),
 ///   constraints: Constraints(
 ///     requiresWifi: true,
@@ -63,13 +65,14 @@ import 'worker.dart';
 /// A placeholder that is the *entire* config value (e.g. `zipPath: '{{downloader.filePath}}'`)
 /// resolves to the original typed value (String, int, double, bool) from the previous
 /// step's output — not a stringified copy. A placeholder embedded inside a larger
-/// string (e.g. `'/tmp/{{downloader.filePath}}.bak'`) is interpolated as a string.
+/// string (e.g. `'{{downloader.filePath}}.bak'`) is interpolated as a string.
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// await NativeWorkManager.beginWith(
 ///   TaskRequest(
 ///     id: 'downloader',
-///     worker: NativeWorker.httpDownload(url: '...', savePath: '/tmp/file.zip'),
+///     worker: NativeWorker.httpDownload(url: '...', savePath: '${dir.path}/file.zip'),
 ///   ),
 /// )
 /// .then(TaskRequest(
@@ -134,12 +137,13 @@ class TaskRequest {
 /// ## Sequential Chain (A → B → C)
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// await NativeWorkManager.beginWith(
 ///   TaskRequest(
 ///     id: 'download',
 ///     worker: NativeWorker.httpDownload(
 ///       url: 'https://cdn.example.com/video.mp4',
-///       savePath: '/tmp/video.mp4',
+///       savePath: '${dir.path}/video.mp4',
 ///     ),
 ///   ),
 /// )
@@ -151,7 +155,7 @@ class TaskRequest {
 ///   id: 'upload',
 ///   worker: NativeWorker.httpUpload(
 ///     url: 'https://api.example.com/videos',
-///     filePath: '/tmp/compressed.mp4',
+///     filePath: '${dir.path}/compressed.mp4',
 ///   ),
 /// ))
 /// .named('video-pipeline')
@@ -198,6 +202,7 @@ class TaskRequest {
 /// ## Complex Multi-Stage Pipeline
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// // Stage 1: Fetch metadata
 /// // Stage 2: Download files in parallel
 /// // Stage 3: Merge and process
@@ -217,14 +222,14 @@ class TaskRequest {
 ///     id: 'download-file1',
 ///     worker: NativeWorker.httpDownload(
 ///       url: 'https://cdn.example.com/file1.dat',
-///       savePath: '/tmp/file1.dat',
+///       savePath: '${dir.path}/file1.dat',
 ///     ),
 ///   ),
 ///   TaskRequest(
 ///     id: 'download-file2',
 ///     worker: NativeWorker.httpDownload(
 ///       url: 'https://cdn.example.com/file2.dat',
-///       savePath: '/tmp/file2.dat',
+///       savePath: '${dir.path}/file2.dat',
 ///     ),
 ///   ),
 /// ])
@@ -236,7 +241,7 @@ class TaskRequest {
 ///   id: 'upload-result',
 ///   worker: NativeWorker.httpUpload(
 ///     url: 'https://api.example.com/results',
-///     filePath: '/tmp/result.json',
+///     filePath: '${dir.path}/result.json',
 ///   ),
 /// ))
 /// .named('etl-pipeline')

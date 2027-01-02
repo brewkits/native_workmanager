@@ -367,6 +367,7 @@ Future<bool> backupHiveCallback(Map<String, dynamic>? input) async {
 ### Schedule with Chain
 
 ```dart
+final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 await NativeWorkManager.beginWith(
   TaskRequest(
     id: 'create-backup',
@@ -377,7 +378,7 @@ await NativeWorkManager.beginWith(
   id: 'upload-backup',
   worker: NativeWorker.httpUpload(
     url: 'https://backup.example.com/upload',
-    filePath: '/tmp/hive_backup.json',  // From previous task
+    filePath: '${dir.path}/hive_backup.json',  // From previous task
   ),
 ))
 .enqueue();

@@ -20,9 +20,10 @@ import 'package:flutter/foundation.dart';
 /// ## Example — download with server validation
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// worker: HttpDownloadWorker(
 ///   url: 'https://api.example.com/protected/report.pdf',
-///   savePath: '/tmp/report.pdf',
+///   savePath: '${dir.path}/report.pdf',
 ///   requestSigning: RequestSigning(
 ///     secretKey: env['API_SECRET']!,
 ///   ),
@@ -32,9 +33,10 @@ import 'package:flutter/foundation.dart';
 /// ## Example — upload with non-default header name
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// worker: HttpUploadWorker(
 ///   url: 'https://api.example.com/upload',
-///   filePath: '/tmp/data.csv',
+///   filePath: '${dir.path}/data.csv',
 ///   requestSigning: RequestSigning(
 ///     secretKey: env['API_SECRET']!,
 ///     headerName: 'X-Hub-Signature-256',

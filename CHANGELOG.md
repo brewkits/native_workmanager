@@ -7,11 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.12.2] - 2026-12-27
+## [1.12.2] - 2027-01-02
 
 No behaviour changes.
 
+### Changed
+- **kmpworkmanager 3.5.2 → 3.5.3** on Android and iOS. The iOS framework is rebuilt from the
+  v3.5.3 tag and attached to this release. The fix in 3.5.3 (`isDiscretionary` and URL
+  redaction in the log) is in the engine's own iOS background-transfer manager, which this
+  plugin does not use.
+
 ### Documentation
+- Code examples no longer save files under `/tmp`, which the iOS workers reject (`File path
+  outside app sandbox`). They now use the app documents directory from `path_provider`.
 - Updated pub.dev metadata: refined description with `WorkManager`, `BGTaskScheduler`, and HTTP upload/download keywords; replaced `images` and `cryptography` topics with `background-tasks` and `workmanager`; added 3 architecture and capability screenshots for `has:screenshot`.
 
 ## [1.12.1] - 2026-12-26

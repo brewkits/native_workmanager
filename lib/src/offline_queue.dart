@@ -140,6 +140,7 @@ class QueueEntry {
 /// ## Usage
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// // Create the queue (one instance per queue in your app)
 /// final uploadQueue = OfflineQueue(
 ///   id: 'upload-queue',
@@ -152,7 +153,7 @@ class QueueEntry {
 ///   taskId: 'upload-${timestamp}',
 ///   worker: HttpUploadWorker(
 ///     url: 'https://api.example.com/events',
-///     filePath: '/tmp/events.json',
+///     filePath: '${dir.path}/events.json',
 ///   ),
 /// ));
 ///

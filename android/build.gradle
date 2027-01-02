@@ -1,5 +1,5 @@
 group = "dev.brewkits.native_workmanager"
-version = "1.12.1"
+version = "1.12.2"
 
 apply plugin: "com.android.library"
 // No `apply plugin: "kotlin-android"` here (issue #76). Flutter >= 3.44 applies KGP to plugin
@@ -126,7 +126,9 @@ android {
         // cacheDir (a lost spill file now fails the task instead of running it with null
         // input — which is why this plugin's own spill files moved too, see spillInputDir).
         // It needs compileSdk 35+ (WorkManager 2.10); this module already uses 36.
-        api("dev.brewkits:kmpworkmanager:3.5.2")
+        // 3.5.3 only changes the core's own iOS background-transfer manager, which this plugin
+        // does not use. Bumped so that Android and the iOS framework stay on one version.
+        api("dev.brewkits:kmpworkmanager:3.5.3")
 
         // androidx.startup — auto-initializes the plugin before Application.onCreate()
         // so DartWorker works out-of-the-box without a custom Application class.

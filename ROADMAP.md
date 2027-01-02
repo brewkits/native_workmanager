@@ -23,7 +23,7 @@ Picked on 2026-12-25 from a review of this file against the code and the release
   Still open: `compileSdk 37` once AGP and Flutter support it, and a device run of continued
   processing on iOS 26 (verified on iOS 27.2 only).
 - **kmpworkmanager 3.5.2** — many iOS chain and task reliability fixes. *(done on
-  `release/v1.12.0`.)*
+  `release/v1.12.0`. Moved to 3.5.3 in 1.12.2.)*
 - **Push the iOS graph-node stagger into the bridge.** `TaskGraph` adds a 1-second delay to
   each node on iOS to work around BGTaskScheduler dropping back-to-back submissions
   (`_iosNodeSubmissionStagger`). It is a platform detail sitting in Dart domain logic.

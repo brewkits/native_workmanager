@@ -79,6 +79,7 @@ class TaskNode {
 /// ## Example: Parallel download → merge → upload
 ///
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// // A and B download in parallel.
 /// // When both finish, C merges the results.
 /// // When merge is done, D uploads.
@@ -86,15 +87,15 @@ class TaskNode {
 /// final graph = TaskGraph(id: 'export-workflow')
 ///   ..add(TaskNode(id: 'download-A', worker: HttpDownloadWorker(
 ///       url: 'https://cdn.example.com/part-a.zip',
-///       savePath: '/tmp/part-a.zip')))
+///       savePath: '${dir.path}/part-a.zip')))
 ///   ..add(TaskNode(id: 'download-B', worker: HttpDownloadWorker(
 ///       url: 'https://cdn.example.com/part-b.zip',
-///       savePath: '/tmp/part-b.zip')))
+///       savePath: '${dir.path}/part-b.zip')))
 ///   ..add(TaskNode(id: 'merge', worker: DartWorker(callbackId: 'mergeFiles'),
 ///       dependsOn: ['download-A', 'download-B']))
 ///   ..add(TaskNode(id: 'upload', worker: HttpUploadWorker(
 ///       url: 'https://api.example.com/submit',
-///       filePath: '/tmp/merged.zip'),
+///       filePath: '${dir.path}/merged.zip'),
 ///       dependsOn: ['merge']));
 ///
 /// final execution = await NativeWorkManager.enqueueGraph(graph);

@@ -8,18 +8,20 @@ import 'package:flutter/foundation.dart';
 ///
 /// ## Example — Bearer token
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// worker: NativeWorker.httpDownload(
 ///   url: 'https://api.example.com/files/secret.pdf',
-///   savePath: '/tmp/secret.pdf',
+///   savePath: '${dir.path}/secret.pdf',
 ///   authToken: myToken,
 /// ),
 /// ```
 ///
 /// ## Example — Custom header format
 /// ```dart
+/// final dir = await getApplicationDocumentsDirectory(); // package:path_provider
 /// worker: NativeWorker.httpDownload(
 ///   url: 'https://api.example.com/files/secret.pdf',
-///   savePath: '/tmp/secret.pdf',
+///   savePath: '${dir.path}/secret.pdf',
 ///   authToken: myApiKey,
 ///   authHeaderTemplate: 'ApiKey {accessToken}',
 /// ),
