@@ -27,7 +27,7 @@ GROUPS = ['issue_84:', 'Trigger Types', 'ExistingPolicy', 'Constraints', 'All Wo
           'Task status lifecycle', 'Trigger type acceptance', 'Battery restriction diagnostics',
           'Issue #62', 'Issue #36', 'Concurrent tasks', 'Chain data flow', 'Issue #38/#39',
           'Issue #57', 'v1_5_0',
-          'Issue #102', 'v1_12_0']
+          'Issue #102', 'v1_12_0', 'Add-on regressions']
 
 
 def slug(group, attempt):

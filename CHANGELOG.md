@@ -9,7 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.13.0] - 2027-01-02
 
-No behaviour changes. 1.12.2 of this package was never published; its changes are included here.
+Bug fixes, one of them security related. 1.12.2 of this package was never published; its
+changes are included here.
+
+**Check before upgrading** if you use `HeaderMiddleware` or `RemoteConfigMiddleware`.
+Registrations are stored on the device, so middleware saved by an earlier version starts to
+apply where it was silently skipped. A `HeaderMiddleware` without `urlPattern` adds its headers
+(for example `Authorization`) to requests to **every** host.
+
+### Security
+- **iOS: a remote-trigger rule registered for `apns` was ignored.** Every push was treated as
+  `fcm`, so with only an `apns` rule its `secretKey` was not checked and an unsigned `native_wm`
+  command ran. All earlier versions are affected. Both rules are now considered, and a rule with
+  a secret cannot be bypassed through another.
+
+### Fixed
+- **iOS: header and remote-config middleware** now apply to one-time tasks and chains. Before,
+  only task graphs got them.
+- **Android: `HeaderMiddleware` without `urlPattern`** matched no request.
+- **`OfflineQueue` ran a task again every hour** while it waited for a network, counting each
+  time as a retry. It now checks the task status and keeps waiting.
+- **`OfflineQueue.cancel()` of the running entry** stalled the queue for up to an hour. Cancel
+  during a retry delay no longer runs the entry. Native retries are now off for queued tasks,
+  because `OfflineRetryPolicy.maxRetries` already counts them.
+- **iOS: task graphs could stay `pending`** when the plugin database was locked during start-up.
 
 ### Changed
 - **kmpworkmanager 3.5.2 → 3.5.3** on Android and iOS. The iOS framework is rebuilt from the

@@ -31,6 +31,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:native_workmanager/native_workmanager.dart';
+import 'package:path_provider/path_provider.dart';
 
 // ──────────────────────────────────────────────────────────────
 // Helpers
@@ -365,10 +366,9 @@ const _issue84Limit = int.fromEnvironment('ISSUE84_LIMIT', defaultValue: 4);
 Future<bool> _issue84Probe(Map<String, dynamic>? input) async {
   final start = DateTime.now().millisecondsSinceEpoch;
   await Future<void>.delayed(const Duration(milliseconds: 500));
-  File(input!['path'] as String).writeAsStringSync(jsonEncode({
-    'start': start,
-    'end': DateTime.now().millisecondsSinceEpoch,
-  }));
+  File(input!['path'] as String).writeAsStringSync(
+    jsonEncode({'start': start, 'end': DateTime.now().millisecondsSinceEpoch}),
+  );
   return true;
 }
 
@@ -425,8 +425,9 @@ void main() {
     tmpDir.deleteSync(recursive: true);
   });
 
-  testWidgets('issue_84: native and Dart workers share the configured limit',
-      (tester) async {
+  testWidgets('issue_84: native and Dart workers share the configured limit', (
+    tester,
+  ) async {
     final results = <Future<TaskEvent?>>[];
     final files = <File>[];
     for (var i = 0; i < 8; i++) {
@@ -448,65 +449,87 @@ void main() {
     }
     final boundaries = <(int, int)>[];
     for (final file in files) {
-      final interval = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      final interval =
+          jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
       boundaries.add((interval['start'] as int, 1));
       boundaries.add((interval['end'] as int, -1));
     }
     // End before start at the same millisecond; sequential hand-offs may tie.
-    boundaries.sort((a, b) => a.$1 != b.$1
-        ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+    boundaries.sort(
+      (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
+    );
     var running = 0;
     var peak = 0;
     for (final boundary in boundaries) {
       running += boundary.$2;
       if (running > peak) peak = running;
     }
-    print('issue_84: limit=$_issue84Limit peak=$peak completed=${files.length}');
+    print(
+      'issue_84: limit=$_issue84Limit peak=$peak completed=${files.length}',
+    );
     expect(running, 0);
     expect(peak, greaterThan(0));
     expect(peak, lessThanOrEqualTo(_issue84Limit));
     // 8 half-second probes must actually saturate a limit of 2..4, otherwise an
     // over-restrictive limiter (e.g. always 1) would still pass the upper bound.
     if (_issue84Limit >= 2) {
-      expect(peak, _issue84Limit < 8 ? _issue84Limit : 8,
-          reason: 'limiter must allow the configured parallelism');
+      expect(
+        peak,
+        _issue84Limit < 8 ? _issue84Limit : 8,
+        reason: 'limiter must allow the configured parallelism',
+      );
     }
   });
 
   // Deadlock guard: a chain with a parallel step mixing native + Dart workers must
   // finish even when every execution slot is contended. Fails (times out) if any
   // path ever holds a permit while asking for another one (nested admission).
-  testWidgets('issue_84: chain with parallel native+Dart step completes under the limit',
-      (tester) async {
-    final ids = [_id('i84c_a'), _id('i84c_b'), _id('i84c_c')];
-    final files = ids.map((id) => File('${tmpDir.path}/$id.json')).toList();
-    final done = ids.map(_waitEvent).toList();
-    await NativeWorkManager.beginWithAll([
-      TaskRequest(
-        id: ids[0],
-        worker: NativeWorker.custom(
-            className: 'Issue84Probe', input: {'path': files[0].path}),
-      ),
-      TaskRequest(
-        id: ids[1],
-        worker: DartWorker(
-            callbackId: 'issue84_probe', input: {'path': files[1].path}),
-      ),
-    ]).then(
-      TaskRequest(
-        id: ids[2],
-        worker: NativeWorker.custom(
-            className: 'Issue84Probe', input: {'path': files[2].path}),
-      ),
-    ).enqueue();
-    for (final event in await Future.wait(done)
-        .timeout(const Duration(seconds: 90))) {
-      expect(event?.success, isTrue, reason: 'chain step must complete: $event');
-    }
-    for (final f in files) {
-      expect(f.existsSync(), isTrue);
-    }
-  });
+  testWidgets(
+    'issue_84: chain with parallel native+Dart step completes under the limit',
+    (tester) async {
+      final ids = [_id('i84c_a'), _id('i84c_b'), _id('i84c_c')];
+      final files = ids.map((id) => File('${tmpDir.path}/$id.json')).toList();
+      final done = ids.map(_waitEvent).toList();
+      await NativeWorkManager.beginWithAll([
+            TaskRequest(
+              id: ids[0],
+              worker: NativeWorker.custom(
+                className: 'Issue84Probe',
+                input: {'path': files[0].path},
+              ),
+            ),
+            TaskRequest(
+              id: ids[1],
+              worker: DartWorker(
+                callbackId: 'issue84_probe',
+                input: {'path': files[1].path},
+              ),
+            ),
+          ])
+          .then(
+            TaskRequest(
+              id: ids[2],
+              worker: NativeWorker.custom(
+                className: 'Issue84Probe',
+                input: {'path': files[2].path},
+              ),
+            ),
+          )
+          .enqueue();
+      for (final event in await Future.wait(
+        done,
+      ).timeout(const Duration(seconds: 90))) {
+        expect(
+          event?.success,
+          isTrue,
+          reason: 'chain step must complete: $event',
+        );
+      }
+      for (final f in files) {
+        expect(f.existsSync(), isTrue);
+      }
+    },
+  );
 
   // Issue #95: ForegroundNativeWorker used to call setForeground() BEFORE taking
   // a TaskConcurrency permit, so with maxConcurrentTasks: 1 every waiting worker
@@ -518,106 +541,125 @@ void main() {
   // is guarded by ForegroundAdmissionTest (JVM). On-device the order is visible in
   // logcat: `adb logcat | grep "Moving WorkSpec"` shows 6 promotions within
   // ~130 ms before the fix, and one per ~0.6 s (serialized) after it.
-  testWidgets('issue_95: foreground Dart workers are admitted under the limit',
-      (tester) async {
-    const count = 6;
-    final results = <Future<TaskEvent?>>[];
-    final files = <File>[];
-    for (var i = 0; i < count; i++) {
-      final id = _id('issue95_$i');
-      final file = File('${tmpDir.path}/$id.json');
-      files.add(file);
-      results.add(_waitEvent(id));
-      await NativeWorkManager.enqueue(
-        taskId: id,
-        trigger: const TaskTrigger.oneTime(),
-        worker: DartWorker(
-            callbackId: 'issue84_probe', input: {'path': file.path}),
-        constraints: const Constraints(
-          foregroundNotificationConfig: ForegroundNotificationConfig(
-            title: 'issue_95',
-            body: 'admission test',
-            showCancelButton: false,
+  testWidgets(
+    'issue_95: foreground Dart workers are admitted under the limit',
+    (tester) async {
+      const count = 6;
+      final results = <Future<TaskEvent?>>[];
+      final files = <File>[];
+      for (var i = 0; i < count; i++) {
+        final id = _id('issue95_$i');
+        final file = File('${tmpDir.path}/$id.json');
+        files.add(file);
+        results.add(_waitEvent(id));
+        await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: const TaskTrigger.oneTime(),
+          worker: DartWorker(
+            callbackId: 'issue84_probe',
+            input: {'path': file.path},
           ),
-        ),
+          constraints: const Constraints(
+            foregroundNotificationConfig: ForegroundNotificationConfig(
+              title: 'issue_95',
+              body: 'admission test',
+              showCancelButton: false,
+            ),
+          ),
+        );
+      }
+      for (final event in await Future.wait(
+        results,
+      ).timeout(const Duration(seconds: 120))) {
+        expect(
+          event?.success,
+          isTrue,
+          reason: 'FGS Dart worker must not be cancelled at startup: $event',
+        );
+      }
+      final boundaries = <(int, int)>[];
+      for (final file in files) {
+        final iv = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        boundaries.add((iv['start'] as int, 1));
+        boundaries.add((iv['end'] as int, -1));
+      }
+      boundaries.sort(
+        (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
       );
-    }
-    for (final event in await Future.wait(results)
-        .timeout(const Duration(seconds: 120))) {
-      expect(event?.success, isTrue,
-          reason: 'FGS Dart worker must not be cancelled at startup: $event');
-    }
-    final boundaries = <(int, int)>[];
-    for (final file in files) {
-      final iv = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      boundaries.add((iv['start'] as int, 1));
-      boundaries.add((iv['end'] as int, -1));
-    }
-    boundaries.sort((a, b) =>
-        a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
-    var running = 0;
-    var peak = 0;
-    for (final b in boundaries) {
-      running += b.$2;
-      if (running > peak) peak = running;
-    }
-    print('issue_95: limit=$_issue84Limit peak=$peak completed=${files.length}');
-    expect(running, 0);
-    expect(peak, lessThanOrEqualTo(_issue84Limit));
-  });
+      var running = 0;
+      var peak = 0;
+      for (final b in boundaries) {
+        running += b.$2;
+        if (running > peak) peak = running;
+      }
+      print(
+        'issue_95: limit=$_issue84Limit peak=$peak completed=${files.length}',
+      );
+      expect(running, 0);
+      expect(peak, lessThanOrEqualTo(_issue84Limit));
+    },
+  );
 
   // Issue #95: foreground (promoted) and plain background workers share ONE
   // limiter. A mixed batch must still respect the limit and all must succeed;
   // a foreground worker queued behind a background one must wait, not promote.
-  testWidgets('issue_95: mixed foreground and background workers share the limit',
-      (tester) async {
-    final results = <Future<TaskEvent?>>[];
-    final files = <File>[];
-    for (var i = 0; i < 6; i++) {
-      final id = _id('issue95mix_$i');
-      final file = File('${tmpDir.path}/$id.json');
-      files.add(file);
-      results.add(_waitEvent(id));
-      final input = {'path': file.path};
-      await NativeWorkManager.enqueue(
-        taskId: id,
-        trigger: const TaskTrigger.oneTime(),
-        worker: i.isEven
-            ? NativeWorker.custom(className: 'Issue84Probe', input: input)
-            : DartWorker(callbackId: 'issue84_probe', input: input),
-        constraints: i % 3 == 0
-            ? const Constraints()
-            : const Constraints(
-                foregroundNotificationConfig: ForegroundNotificationConfig(
-                  title: 'issue_95',
-                  body: 'mixed admission',
-                  showCancelButton: false,
+  testWidgets(
+    'issue_95: mixed foreground and background workers share the limit',
+    (tester) async {
+      final results = <Future<TaskEvent?>>[];
+      final files = <File>[];
+      for (var i = 0; i < 6; i++) {
+        final id = _id('issue95mix_$i');
+        final file = File('${tmpDir.path}/$id.json');
+        files.add(file);
+        results.add(_waitEvent(id));
+        final input = {'path': file.path};
+        await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: const TaskTrigger.oneTime(),
+          worker: i.isEven
+              ? NativeWorker.custom(className: 'Issue84Probe', input: input)
+              : DartWorker(callbackId: 'issue84_probe', input: input),
+          constraints: i % 3 == 0
+              ? const Constraints()
+              : const Constraints(
+                  foregroundNotificationConfig: ForegroundNotificationConfig(
+                    title: 'issue_95',
+                    body: 'mixed admission',
+                    showCancelButton: false,
+                  ),
                 ),
-              ),
+        );
+      }
+      for (final event in await Future.wait(
+        results,
+      ).timeout(const Duration(seconds: 120))) {
+        expect(
+          event?.success,
+          isTrue,
+          reason: 'mixed task must complete: $event',
+        );
+      }
+      final boundaries = <(int, int)>[];
+      for (final file in files) {
+        final iv = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        boundaries.add((iv['start'] as int, 1));
+        boundaries.add((iv['end'] as int, -1));
+      }
+      boundaries.sort(
+        (a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2),
       );
-    }
-    for (final event in await Future.wait(results)
-        .timeout(const Duration(seconds: 120))) {
-      expect(event?.success, isTrue, reason: 'mixed task must complete: $event');
-    }
-    final boundaries = <(int, int)>[];
-    for (final file in files) {
-      final iv = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
-      boundaries.add((iv['start'] as int, 1));
-      boundaries.add((iv['end'] as int, -1));
-    }
-    boundaries.sort((a, b) =>
-        a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
-    var running = 0;
-    var peak = 0;
-    for (final b in boundaries) {
-      running += b.$2;
-      if (running > peak) peak = running;
-    }
-    print('issue_95 mixed: limit=$_issue84Limit peak=$peak');
-    expect(running, 0);
-    expect(peak, lessThanOrEqualTo(_issue84Limit));
-  });
+      var running = 0;
+      var peak = 0;
+      for (final b in boundaries) {
+        running += b.$2;
+        if (running > peak) peak = running;
+      }
+      print('issue_95 mixed: limit=$_issue84Limit peak=$peak');
+      expect(running, 0);
+      expect(peak, lessThanOrEqualTo(_issue84Limit));
+    },
+  );
 
   // ════════════════════════════════════════════════════════════
   // GROUP 1 – Trigger Types
@@ -4003,7 +4045,9 @@ void main() {
       await NativeWorkManager.cancel(taskId: id);
     });
 
-    testWidgets('v1_12_0: windowed earliest is relative to now', (tester) async {
+    testWidgets('v1_12_0: windowed earliest is relative to now', (
+      tester,
+    ) async {
       Future<String> start(Duration earliest) async {
         final id = _id('window_${earliest.inSeconds}');
         final result = await NativeWorkManager.enqueue(
@@ -4021,18 +4065,24 @@ void main() {
       }
 
       final nowId = await start(Duration.zero);
-      expect((await _waitEvent(nowId))?.success, isTrue,
-          reason: 'an open window must actually run');
+      expect(
+        (await _waitEvent(nowId))?.success,
+        isTrue,
+        reason: 'an open window must actually run',
+      );
 
       final laterId = await start(const Duration(minutes: 30));
-      final early =
-          await _waitEvent(laterId, timeout: const Duration(seconds: 10));
+      final early = await _waitEvent(
+        laterId,
+        timeout: const Duration(seconds: 10),
+      );
       expect(early, isNull, reason: 'must not run before earliest');
       await NativeWorkManager.cancel(taskId: laterId);
     });
 
-    testWidgets('v1_12_0: windowed task started after latest is not a success',
-        (tester) async {
+    testWidgets('v1_12_0: windowed task started after latest is not a success', (
+      tester,
+    ) async {
       if (!Platform.isAndroid) return; // latest is advisory on iOS
       final id = _id('window_missed');
       final event = _waitEvent(id);
@@ -4043,7 +4093,9 @@ void main() {
           earliest: Duration(seconds: 5),
           latest: Duration(seconds: 5),
         ),
-        worker: NativeWorker.fileMkdir(path: '${Directory.systemTemp.path}/$id'),
+        worker: NativeWorker.fileMkdir(
+          path: '${Directory.systemTemp.path}/$id',
+        ),
       );
       final e = await event;
       expect(e?.success, isFalse);
@@ -4437,7 +4489,11 @@ void main() {
         );
         ticker.cancel();
 
-        expect(event?.success, isTrue, reason: 'lazy session must still download');
+        expect(
+          event?.success,
+          isTrue,
+          reason: 'lazy session must still download',
+        );
         expect(File(savePath).existsSync(), isTrue);
         expect(
           enqueueMs,
@@ -4980,9 +5036,8 @@ void main() {
   // already-closed stream (asserted in the last test here, and on the host in
   // test/unit/ios_live_activity_bridge_test.dart).
   group('v1_12_0', () {
-    Worker mkdir(String name) => NativeWorker.fileMkdir(
-          path: '${Directory.systemTemp.path}/$name',
-        );
+    Worker mkdir(String name) =>
+        NativeWorker.fileMkdir(path: '${Directory.systemTemp.path}/$name');
 
     testWidgets('v1_12_0: a passed deadline schedules nothing', (tester) async {
       final handle = await NativeWorkManager.enqueue(
@@ -4993,29 +5048,34 @@ void main() {
       expect(handle.scheduleResult, ScheduleResult.deadlineAlreadyPassed);
     });
 
-    testWidgets('v1_12_0: a deadline that expires before the start fails the task',
-        (tester) async {
-      final id = _id('v112_expire');
-      final event = _waitEvent(id);
-      await NativeWorkManager.enqueue(
-        taskId: id,
-        trigger: const TaskTrigger.oneTime(Duration(seconds: 8)),
-        worker: mkdir('v112_expire'),
-        deadline: DateTime.now().add(const Duration(seconds: 2)),
-      );
-      final e = await event;
-      expect(e?.success, isFalse);
-      expect(e?.isDeadlineExceeded, isTrue);
-    });
+    testWidgets(
+      'v1_12_0: a deadline that expires before the start fails the task',
+      (tester) async {
+        final id = _id('v112_expire');
+        final event = _waitEvent(id);
+        await NativeWorkManager.enqueue(
+          taskId: id,
+          trigger: const TaskTrigger.oneTime(Duration(seconds: 8)),
+          worker: mkdir('v112_expire'),
+          deadline: DateTime.now().add(const Duration(seconds: 2)),
+        );
+        final e = await event;
+        expect(e?.success, isFalse);
+        expect(e?.isDeadlineExceeded, isTrue);
+      },
+    );
 
-    testWidgets('v1_12_0: update and cancelByWorkerClass reach native',
-        (tester) async {
+    testWidgets('v1_12_0: update and cancelByWorkerClass reach native', (
+      tester,
+    ) async {
       final id = _id('v112_periodic');
       for (var i = 0; i < 2; i++) {
         final handle = await NativeWorkManager.enqueue(
           taskId: id,
-          trigger: const TaskTrigger.periodic(Duration(hours: 1),
-              runImmediately: false),
+          trigger: const TaskTrigger.periodic(
+            Duration(hours: 1),
+            runImmediately: false,
+          ),
           worker: mkdir('v112_periodic_$i'),
           existingPolicy: ExistingTaskPolicy.update,
         );
@@ -5024,15 +5084,17 @@ void main() {
       await NativeWorkManager.cancelByWorkerClass('FileSystemWorker');
     });
 
-    testWidgets('v1_12_0: recentProcessExits answers on both platforms',
-        (tester) async {
+    testWidgets('v1_12_0: recentProcessExits answers on both platforms', (
+      tester,
+    ) async {
       final exits = await NativeWorkManager.recentProcessExits(max: 3);
       expect(exits.length, lessThanOrEqualTo(3));
       if (Platform.isIOS) expect(exits, isEmpty);
     });
 
-    testWidgets('v1_12_0: a continued-processing request still completes',
-        (tester) async {
+    testWidgets('v1_12_0: a continued-processing request still completes', (
+      tester,
+    ) async {
       final id = _id('v112_continued');
       final event = _waitEvent(id);
       await NativeWorkManager.enqueue(
@@ -5040,7 +5102,10 @@ void main() {
         worker: mkdir('v112_continued'),
         constraints: const Constraints(
           iosContinuedProcessing: IosContinuedProcessing(
-              title: 'test', subtitle: 'test', failIfBusy: true),
+            title: 'test',
+            subtitle: 'test',
+            failIfBusy: true,
+          ),
         ),
       );
       expect((await event)?.success, isTrue);
@@ -5197,5 +5262,84 @@ void main() {
         expect(received, isEmpty);
       },
     );
+  });
+
+  // Add-on review, 2027-01: header middleware was skipped by iOS enqueue/chains,
+  // and on Android when no urlPattern was given.
+  group('Add-on regressions', () {
+    const url = 'https://httpbin.org/headers';
+
+    testWidgets('header middleware without urlPattern: enqueue, chain, graph', (
+      tester,
+    ) async {
+      await NativeWorkManager.registerMiddleware(
+        const HeaderMiddleware(headers: {'X-Nwm-Probe': 'applied'}),
+      );
+      // Middleware persists and cannot be removed: blank it for later groups.
+      addTearDown(
+        () => NativeWorkManager.registerMiddleware(
+          const HeaderMiddleware(headers: {}),
+        ),
+      );
+      final dir = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+
+      Future<void> check(
+        String name,
+        Future<void> Function(String id, Worker w) run,
+      ) async {
+        final file = File('${dir.path}/mw_${name}_$stamp.json');
+        await run(
+          'mw_${name}_$stamp',
+          NativeWorker.httpDownload(url: url, savePath: file.path),
+        );
+        for (var i = 0; i < 60 && !file.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+        expect(file.existsSync(), isTrue, reason: '$name: nothing downloaded');
+        await Future<void>.delayed(const Duration(seconds: 1));
+        expect(file.readAsStringSync(), contains('X-Nwm-Probe'), reason: name);
+      }
+
+      await check('enqueue', (id, w) async {
+        await NativeWorkManager.enqueue(taskId: id, worker: w);
+      });
+      await check('chain', (id, w) async {
+        await NativeWorkManager.beginWith(
+          TaskRequest(id: id, worker: w),
+        ).enqueue();
+      });
+      await check('graph', (id, w) async {
+        await NativeWorkManager.enqueueGraph(
+          TaskGraph(id: 'g_$id')..add(TaskNode(id: id, worker: w)),
+        );
+      });
+    }, timeout: const Timeout(Duration(minutes: 4)));
+
+    testWidgets('OfflineQueue: cancelling the head lets the next entry run', (
+      tester,
+    ) async {
+      final dir = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final queue = OfflineQueue(id: 'oq_$stamp');
+      addTearDown(queue.stop);
+      QueueEntry entry(String id, String url) => QueueEntry(
+        taskId: id,
+        worker: NativeWorker.httpDownload(
+          url: url,
+          savePath: '${dir.path}/$id$stamp',
+        ),
+      );
+      await queue.enqueue(entry('slow', 'https://httpbin.org/delay/10'));
+      await queue.enqueue(entry('next', 'https://httpbin.org/get'));
+      queue.start();
+      await Future<void>.delayed(const Duration(seconds: 2));
+      queue.cancel(taskId: 'slow');
+      for (var i = 0; i < 40 && queue.pendingCount > 0; i++) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+      expect(queue.pendingCount, 0);
+      expect(queue.deadLetterCount, 0);
+    }, timeout: const Timeout(Duration(minutes: 2)));
   });
 }
