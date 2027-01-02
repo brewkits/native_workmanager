@@ -41,6 +41,23 @@ import native_workmanager  // For IosWorkerFactory and BackgroundSessionManager
       binaryMessenger: registrar.messenger()
     )
 
+    // Test-only: delivers a push payload to the plugin, as an app's
+    // didReceiveRemoteNotification would.
+    FlutterMethodChannel(
+      name: "dev.brewkits.native_workmanager.example/remote_push",
+      binaryMessenger: registrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "deliver", let userInfo = call.arguments as? [String: Any] else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      NativeWorkmanagerPlugin.onRemoteNotification(userInfo: userInfo) { outcome in
+        DispatchQueue.main.async {
+          result(outcome == .newData ? "newData" : outcome == .failed ? "failed" : "noData")
+        }
+      }
+    }
+
     metricsChannel.setMethodCallHandler { [weak self] (call, result) in
       switch call.method {
       case "getMemoryMetrics":

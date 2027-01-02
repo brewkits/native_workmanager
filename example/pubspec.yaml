@@ -43,6 +43,7 @@ dependencies:
   path_provider: ^2.1.0
 
 dev_dependencies:
+  crypto: ^3.0.0
   integration_test:
     sdk: flutter
   flutter_test:

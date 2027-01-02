@@ -20,8 +20,12 @@ apply where it was silently skipped. A `HeaderMiddleware` without `urlPattern` a
 ### Security
 - **iOS: a remote-trigger rule registered for `apns` was ignored.** Every push was treated as
   `fcm`, so with only an `apns` rule its `secretKey` was not checked and an unsigned `native_wm`
-  command ran. All earlier versions are affected. Both rules are now considered, and a rule with
-  a secret cannot be bypassed through another.
+  command ran. Versions 1.1.0 through 1.12.1 are affected. Both rules are now considered, and a
+  rule with a secret cannot be bypassed through another.
+- **`registerRemoteTrigger` dropped `rejectUnsignedCommands`**, so turning it on had no effect (since 1.10.0).
+  Register the rule again after upgrading.
+- **iOS: a locked plugin database could hide a registered rule**, which is then treated as no
+  rule. The stores now wait for the lock.
 
 ### Fixed
 - **iOS: header and remote-config middleware** now apply to one-time tasks and chains. Before,

@@ -27,6 +27,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -5315,6 +5316,68 @@ void main() {
         );
       });
     }, timeout: const Timeout(Duration(minutes: 4)));
+
+    // There is no API to remove a rule: this apns secret stays registered.
+    testWidgets('iOS: an apns-only rule with a secret is enforced', (
+      tester,
+    ) async {
+      const push = MethodChannel(
+        'dev.brewkits.native_workmanager.example/remote_push',
+      );
+      const secret = 'apns-regression-secret';
+      await NativeWorkManager.registerRemoteTrigger(
+        source: RemoteTriggerSource.apns,
+        rule: const RemoteTriggerRule(
+          payloadKey: 'type',
+          workerMappings: {},
+          secretKey: secret,
+        ),
+      );
+
+      final dir = await getApplicationDocumentsDirectory();
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final ran = File('${dir.path}/push_$stamp.json');
+      final payload = <String, String>{
+        'native_wm': jsonEncode({
+          'action': 'enqueue_task',
+          'data': {
+            'taskId': 'push_$stamp',
+            'workerClassName': 'Issue84Probe',
+            'workerConfig': {'path': ran.path},
+          },
+        }),
+      };
+      Future<String?> deliver(Map<String, String> p) =>
+          push.invokeMethod<String>('deliver', p);
+
+      expect(await deliver(payload), 'failed', reason: 'unsigned');
+      expect(
+        await deliver({...payload, 'x-native-wm-signature': 'v2=00'}),
+        'failed',
+        reason: 'bad signature',
+      );
+      expect(ran.existsSync(), isFalse);
+
+      // v2 canonical form: "NWM2", then <len>:<key><len>:<value> by key order.
+      final signed = <String, String>{
+        ...payload,
+        'x-native-wm-timestamp': '${stamp ~/ 1000}',
+        'x-native-wm-nonce': 'nonce-$stamp',
+      };
+      final keys = signed.keys.toList()..sort();
+      final canonical =
+          'NWM2\n${keys.map((k) => '${utf8.encode(k).length}:$k'
+              '${utf8.encode(signed[k]!).length}:${signed[k]}').join('\n')}';
+      final mac = Hmac(
+        sha256,
+        utf8.encode(secret),
+      ).convert(utf8.encode(canonical));
+      signed['x-native-wm-signature'] = 'v2=$mac';
+
+      expect(await deliver(signed), 'newData');
+      expect(ran.existsSync(), isTrue);
+      expect(await deliver(signed), 'failed', reason: 'replay');
+    }, skip: !Platform.isIOS);
 
     testWidgets('OfflineQueue: cancelling the head lets the next entry run', (
       tester,
