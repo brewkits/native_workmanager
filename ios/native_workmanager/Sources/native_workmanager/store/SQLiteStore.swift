@@ -26,9 +26,12 @@ class SQLiteStore {
     }
 
     private func open() {
+        // Several stores share this file: wait for a lock instead of failing at once,
+        // which used to leave a table uncreated for the rest of the process.
         if sqlite3_open(dbPath, &db) != SQLITE_OK {
             NativeLogger.e("SQLiteStore: failed to open database at path")
         } else {
+            sqlite3_busy_timeout(db, 5000)
             // Enable WAL mode for better concurrency (one writer, many readers)
             execute(sql: "PRAGMA journal_mode=WAL;")
         }

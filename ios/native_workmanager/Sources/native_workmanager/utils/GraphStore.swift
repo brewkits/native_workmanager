@@ -30,9 +30,12 @@ final class GraphStore {
     private func openDatabase() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let path = dir.appendingPathComponent("native_workmanager.db").path
+        // Several stores share this file: wait for a lock instead of failing at once,
+        // which used to leave a table uncreated for the rest of the process.
         if sqlite3_open(path, &db) != SQLITE_OK {
             NSLog("GraphStore: Failed to open database at \(path)")
         }
+        sqlite3_busy_timeout(db, 5000)
     }
 
     private func createTables() {
