@@ -44,11 +44,11 @@ let package = Package(
         //
         // kmpworkmanager v3.5.3: built from the kmpworkmanager v3.5.3 TAG (438622b) with
         // `scripts/build-xcframework.sh`, zipped with the .xcframework at the archive root
-        // and attached to the native_workmanager v1.12.2 release. The checksum is of those
+        // and attached to the native_workmanager v1.13.0 release. The checksum is of those
         // exact bytes; re-zipping produces a different checksum.
         .binaryTarget(
             name: "KMPWorkManager",
-            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.12.2/KMPWorkManager.xcframework.zip",
+            url: "https://github.com/brewkits/native_workmanager/releases/download/v1.13.0/KMPWorkManager.xcframework.zip",
             checksum: "a91f831a2f98feb667f3f196ea472841922381d9b70bff91734eff6b069a7e2a"
         ),
         // Issue #36: ObjC target that registers BGTask launch handlers in +load,

@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'native_workmanager'
-  s.version          = '1.12.2'
+  s.version          = '1.13.0'
   s.summary          = 'Background task manager for Flutter using platform-native APIs.'
   s.description      = <<-DESC
 Native WorkManager is a Flutter plugin that provides native background task scheduling
@@ -44,7 +44,7 @@ Features:
   # KMP WorkManager Framework (kmpworkmanager v3.5.3)
   # Downloaded from GitHub Releases to stay under the pub.dev 100 MB package limit.
   # The zip is built from the kmpworkmanager v3.5.3 TAG with scripts/build-xcframework.sh
-  # and attached to the native_workmanager v1.12.2 release. This download only fires for
+  # and attached to the native_workmanager v1.13.0 release. This download only fires for
   # pub.dev installs where .pubignore strips ios/Frameworks/. Keep this URL and
   # Package.swift's binaryTarget URL on the same asset.
   s.prepare_command = <<-CMD
@@ -53,7 +53,7 @@ Features:
       echo "Downloading KMPWorkManager.xcframework v3.5.3..."
       mkdir -p Frameworks
       curl -L --retry 3 -o /tmp/KMPWorkManager.xcframework.zip \
-        "https://github.com/brewkits/native_workmanager/releases/download/v1.12.2/KMPWorkManager.xcframework.zip"
+        "https://github.com/brewkits/native_workmanager/releases/download/v1.13.0/KMPWorkManager.xcframework.zip"
       rm -rf /tmp/kmpwm_extract
       unzip -o /tmp/KMPWorkManager.xcframework.zip -d /tmp/kmpwm_extract
       # Release zip may be flat or wrapped in a Frameworks/ dir - handle both.

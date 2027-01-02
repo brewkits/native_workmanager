@@ -21,7 +21,7 @@ Generates type-safe Dart callback IDs and a worker registry from `@WorkerCallbac
 
 ```yaml
 dev_dependencies:
-  native_workmanager_gen: ^1.12.2
+  native_workmanager_gen: ^1.13.0
   build_runner: ^2.4.0
 ```
 

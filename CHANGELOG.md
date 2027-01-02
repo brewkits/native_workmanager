@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.12.2] - 2027-01-02
+## [1.13.0] - 2027-01-02
 
-No behaviour changes.
+No behaviour changes. 1.12.2 of this package was never published; its changes are included here.
 
 ### Changed
 - **kmpworkmanager 3.5.2 → 3.5.3** on Android and iOS. The iOS framework is rebuilt from the
